@@ -1,0 +1,1868 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>暗記アプリ</title>
+<style>
+:root{color-scheme:dark;--bg:#0d0f10;--surface:#14171a;--surface2:#1b1f23;--surface3:#23282e;--text:#e8eaed;--dim:#9aa3ab;--faint:#6b757d;--border:#2a2f35;--border2:#3a4149;--accent:#8ec9ee;--on-accent:#0b2233;--blue:#2196f3;--good:#4caf50;--bad:#ef5350;--warn:#ffb74d;--radius:8px}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","Yu Gothic UI","Yu Gothic",Meiryo,system-ui,sans-serif;font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:var(--text)}
+button{cursor:pointer;background:none;border:none;padding:0}
+button:disabled{opacity:.4;cursor:not-allowed}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+::placeholder{color:var(--faint)}
+svg.ic{flex:none;display:block}
+
+/* ===== シェル: サイドバー + メイン ===== */
+.shell{display:flex;min-height:100vh}
+.sidebar{position:sticky;top:0;height:100vh;width:208px;flex:none;border-right:1px solid var(--border);background:var(--bg);display:flex;flex-direction:column;padding:0 8px 12px;z-index:50}
+.brand{display:flex;align-items:center;gap:10px;padding:14px 8px 12px;font-weight:600;font-size:15px;white-space:nowrap}
+.brand .mark{width:36px;height:36px;border-radius:8px;background:var(--accent);color:var(--on-accent);display:inline-flex;align-items:center;justify-content:center;flex:none}
+.sidenav{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.sidenav button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border-radius:8px;padding:10px 12px;font-size:14px;font-weight:500;color:var(--dim);transition:background .15s,color .15s}
+.sidenav button:hover{background:var(--surface2);color:var(--text)}
+.sidenav button.on{background:var(--surface3);color:var(--text)}
+.sidebar .spacer{flex:1}
+.sidebar-note{font-size:11.5px;color:var(--faint);padding:8px 10px;line-height:1.5}
+.maincol{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:12px;padding:10px 20px;border-bottom:1px solid var(--border);background:rgba(13,15,16,.95);backdrop-filter:blur(6px)}
+.searchbox{position:relative;flex:1;max-width:640px;min-width:0}
+.searchbox .sic{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--faint);pointer-events:none}
+.searchbox input[type=search]{width:100%;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 12px 10px 40px;font-size:14px;outline:none;transition:border-color .15s}
+.searchbox input:focus{border-color:var(--accent)}
+.search-results{position:absolute;left:0;right:0;top:calc(100% + 6px);background:var(--surface2);border:1px solid var(--border);border-radius:12px;box-shadow:0 18px 44px rgba(0,0,0,.6);padding:6px 0;max-height:70vh;overflow:auto;z-index:60}
+.search-results .grp{padding:8px 16px 4px;font-size:12px;font-weight:600;color:var(--faint)}
+.search-results button{display:flex;width:100%;align-items:center;gap:10px;text-align:left;padding:8px 16px;font-size:14px}
+.search-results button:hover{background:var(--surface3)}
+.search-results .truncate{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.search-results .meta{font-size:12px;color:var(--dim);flex:none}
+.search-empty{padding:12px 16px;font-size:14px;color:var(--dim)}
+main{flex:1;min-width:0;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+.page{margin:0 auto;width:100%;padding:16px 20px 56px}
+.page.home,.page.records{max-width:1152px}
+.page.book{max-width:1400px}
+.page.narrow{max-width:672px;padding-top:24px}
+.page.settings{max-width:768px}
+h1{font-size:20px;margin:2px 0 4px}
+h2{font-size:18px;margin:22px 0 8px}
+h3{font-size:15px;margin:16px 0 6px}
+.sub{color:var(--dim);font-size:13px}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.spacer{flex:1}
+
+/* ===== ボタン・共通部品 ===== */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:transparent;border:1px solid var(--border2);border-radius:var(--radius);padding:9px 16px;min-height:40px;font-size:14px;font-weight:500;color:var(--text);white-space:nowrap;transition:background .15s,filter .15s}
+.btn:hover:not(:disabled){background:var(--surface3)}
+.btn.primary{background:var(--accent);border-color:transparent;color:var(--on-accent);font-weight:600}
+.btn.primary:hover:not(:disabled){background:var(--accent);filter:brightness(1.1)}
+.btn.danger{color:var(--bad)}
+.btn.small{padding:6px 12px;min-height:36px;font-size:13px}
+.btn.big{width:100%;padding:12px;font-size:15px;border-radius:var(--radius)}
+.iconbtn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;flex:none;border-radius:6px;color:var(--dim);transition:background .15s,color .15s}
+.iconbtn:hover:not(:disabled){background:var(--surface3);color:var(--text)}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px}
+.empty{padding:56px 16px;text-align:center;color:var(--dim);font-size:14px}
+.empty .ic{margin:0 auto 12px;color:var(--faint)}
+input[type=text],input[type=number],input[type=search],select,textarea{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:9px 12px;min-height:42px;width:100%;outline:none;transition:border-color .15s}
+input[type=text]:focus,input[type=number]:focus,input[type=search]:focus,select:focus,textarea:focus{border-color:var(--accent)}
+textarea{min-height:76px;resize:vertical;line-height:1.55}
+select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%239aa3ab' stroke-width='2.4'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:36px}
+label.f{display:block;margin:14px 0}
+label.f>span{display:block;font-size:14px;font-weight:500;margin-bottom:6px}
+.req{color:var(--bad);font-size:12px;font-weight:400;margin-left:4px}
+input[type=checkbox],input[type=radio]{width:18px;height:18px;accent-color:var(--accent);margin:0;flex:none;cursor:pointer}
+.checks{display:flex;flex-wrap:wrap;gap:8px}
+.check{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:999px;padding:6px 12px;min-height:36px;cursor:pointer;user-select:none;font-size:14px;color:var(--dim);transition:border-color .15s,background .15s}
+.check:hover{border-color:var(--border2)}
+.check.on{border-color:var(--accent);background:rgba(142,201,238,.1);color:var(--text);font-weight:600}
+.check .cnt{font-size:12px;color:var(--dim);font-weight:400}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg button{border:1px solid var(--border);border-radius:999px;padding:6px 14px;min-height:36px;font-size:14px;color:var(--text);transition:background .15s,border-color .15s}
+.seg button:hover{border-color:var(--border2)}
+.seg button.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.modegrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.modegrid button{border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;text-align:left;transition:border-color .15s,background .15s}
+.modegrid button.on{border-color:var(--accent);background:rgba(142,201,238,.1)}
+.modegrid .t{display:block;font-size:14px;font-weight:600}
+.modegrid .d{display:block;font-size:12px;color:var(--dim);margin-top:1px}
+.tag{background:var(--surface3);border-radius:999px;padding:1px 9px;font-size:12px;color:var(--dim)}
+.pill{display:inline-block;border-radius:999px;padding:1px 10px;font-size:12.5px;font-weight:600}
+.pill.good{background:#173d1d;color:#81c784}
+.pill.bad{background:#45201f;color:#ef9a9a}
+.notice{background:#2a2113;border:1px solid #5d4a1f;color:#ffcc80;border-radius:var(--radius);padding:11px 13px;margin:12px 0;font-size:14px}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--border);font-size:14px}
+.kv:last-child{border-bottom:none}
+.breadcrumb{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:15px;min-width:0}
+.breadcrumb button{border-radius:4px;padding:2px 4px;font-weight:500;color:var(--dim);white-space:nowrap}
+.breadcrumb button:hover{background:var(--surface3);color:var(--text)}
+.breadcrumb button.cur{color:var(--text)}
+.breadcrumb .sep{color:var(--faint)}
+.breadcrumb .cur-name{font-weight:600;padding:2px 4px;overflow-wrap:anywhere}
+.breadcrumb .count{font-size:14px;color:var(--dim);margin-left:4px}
+.breadcrumb .drop-over{background:rgba(142,201,238,.2)}
+
+/* ===== ホーム: リストテーブル ===== */
+.list-head{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.list-head .breadcrumb{flex:1}
+.bulkbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 16px;border-bottom:1px solid var(--border);background:rgba(142,201,238,.1);font-size:14px}
+.bulkbar .btn{min-height:34px;padding:5px 10px;font-size:13px}
+.lrow{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border);transition:background .12s}
+.lrow:hover{background:var(--surface2)}
+.lrow.selected{background:rgba(142,201,238,.08)}
+.lrow.drop-over{background:rgba(142,201,238,.15)}
+.lrow .open{flex:1;min-width:0;display:flex;align-items:center;gap:12px;text-align:left;font-size:15px}
+.lrow .name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.lrow .name small{display:none;font-size:12px;color:var(--dim);font-weight:400}
+.lrow .meta{width:150px;flex:none;font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}
+.lrow .date{width:96px;flex:none;font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}
+.lrow .donutslot{width:28px;flex:none;display:flex;justify-content:center}
+.list-foot{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap;padding:12px 16px;font-size:14px;color:var(--dim)}
+.list-foot select{width:auto;min-height:38px;padding:6px 34px 6px 12px}
+.list-foot .range{font-variant-numeric:tabular-nums}
+.home-note{display:flex;align-items:center;gap:6px;margin-top:12px;padding:0 4px;font-size:12px;color:var(--faint)}
+
+/* ===== 問題集詳細: 2ペイン ===== */
+.book-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.book-head .breadcrumb{flex:1}
+.book-desc{white-space:pre-wrap;color:var(--dim);font-size:14px;padding:0 4px;margin:0 0 12px}
+.panes{display:grid;grid-template-columns:400px minmax(0,1fr);gap:16px;align-items:start}
+.leftpane{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.panetabs{display:flex;border-bottom:1px solid var(--border)}
+.panetabs button{flex:1;padding:12px;font-size:14px;font-weight:500;color:var(--dim);border-bottom:2px solid transparent;transition:color .15s,border-color .15s}
+.panetabs button:hover{color:var(--text)}
+.panetabs button.on{color:var(--accent);border-bottom-color:var(--accent)}
+.qtoolbar{display:flex;align-items:center;gap:2px;padding:8px 10px;border-bottom:1px solid var(--border)}
+.qtoolbar .spacer{flex:1}
+.qtoolbar .create{border:1px solid var(--border2);border-radius:6px;padding:6px 12px;font-size:13.5px;font-weight:500;display:inline-flex;align-items:center;gap:4px;min-height:36px}
+.qtoolbar .create:hover{background:var(--surface3)}
+.qtoolbar .create.on{color:var(--dim)}
+.qsearch{padding:10px;border-bottom:1px solid var(--border)}
+.qfilterbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--border);background:var(--surface2);font-size:13px}
+.qfilterbar .check{padding:3px 10px;min-height:30px;font-size:13px}
+.qlist{max-height:calc(100vh - 300px);min-height:200px;overflow-y:auto;overscroll-behavior:contain}
+.qlist::-webkit-scrollbar,.search-results::-webkit-scrollbar,.modal::-webkit-scrollbar{width:8px}
+.qlist::-webkit-scrollbar-thumb,.search-results::-webkit-scrollbar-thumb,.modal::-webkit-scrollbar-thumb{background:#333a41;border-radius:4px}
+.qrow{display:flex;align-items:center;gap:9px;padding:10px 8px 10px 14px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .12s}
+.qrow:hover{background:var(--surface2)}
+.qrow.sel{background:var(--surface3)}
+.qrow .star{color:var(--dim);display:inline-flex;padding:2px;border-radius:4px;flex:none}
+.qrow .star.on{color:#ffd54f}
+.qrow .num{width:26px;flex:none;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
+.qrow .qtext{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14.5px}
+.qrow.sel .qtext{font-weight:600}
+.mastery-pane{padding:16px}
+.mastery-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mastery-head h4{margin:0;font-size:14px;font-weight:600}
+.toggle2{display:inline-flex;border:1px solid var(--border2);border-radius:6px;overflow:hidden}
+.toggle2 button{padding:5px 11px;font-size:13px;color:var(--dim);min-height:32px;display:inline-flex;align-items:center}
+.toggle2 button.on{background:var(--surface3);color:var(--text)}
+.donut-big{display:flex;justify-content:center;padding:22px 0 8px}
+.legend{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 8px;padding:14px 6px 6px;max-width:560px}
+.legend .item{text-align:left}
+.legend .lab{display:flex;align-items:center;gap:6px;font-size:13.5px}
+.legend .val{font-size:16px;margin:2px 0 0 16px;font-variant-numeric:tabular-nums}
+.rightpane{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px 20px 20px;min-width:0}
+.rightpane>h3:first-child,.rightpane .pane-title{margin:0 0 4px;font-size:16px;font-weight:700}
+.formtabs{display:flex;gap:22px;border-bottom:1px solid var(--border);margin:10px -20px 4px;padding:0 20px}
+.formtabs button{padding:9px 2px;font-size:14.5px;font-weight:500;color:var(--dim);border-bottom:2px solid transparent;margin-bottom:-1px}
+.formtabs button.on{color:var(--accent);border-bottom-color:var(--accent)}
+.formgrid{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:16px;align-items:end}
+.stepper{display:flex;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;background:var(--surface2)}
+.stepper button{width:40px;min-height:42px;font-size:17px;color:var(--dim);flex:none}
+.stepper button:hover:not(:disabled){background:var(--surface3);color:var(--text)}
+.stepper input{border:none;border-left:1px solid var(--border);border-right:1px solid var(--border);border-radius:0;text-align:center;padding:9px 4px;background:transparent}
+.wrongrow{display:flex;gap:8px;align-items:stretch;margin-bottom:10px}
+.wrongrow textarea{flex:1}
+.wrongrow .iconbtn{align-self:center}
+details.adv{margin:14px 0;border:1px solid var(--border);border-radius:var(--radius);padding:10px 14px;background:var(--surface2)}
+details.adv summary{cursor:pointer;font-size:14px;font-weight:500}
+details.adv .sub{margin-top:6px}
+.savebar{margin-top:18px}
+.qdetail-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--dim);font-size:13px;margin-bottom:8px}
+
+/* ===== 学習・模擬試験・結果 ===== */
+.setup-panel{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:16px}
+.setup-panel h3{margin:0 0 4px;font-size:16px;font-weight:700}
+.setup-panel .group{margin-top:16px}
+.setup-panel .group>p{margin:0 0 6px;font-size:14px;font-weight:500}
+.progress{height:7px;background:var(--surface3);border-radius:4px;overflow:hidden;margin:10px 0 4px}
+.progress>i{display:block;height:100%;background:var(--blue);transition:width .25s}
+.bigq{font-size:17.5px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 16px}
+.qmeta{color:var(--dim);font-size:12.5px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.choice{display:flex;gap:10px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);padding:13px 14px;margin-bottom:9px;min-height:50px;align-items:flex-start;overflow-wrap:anywhere;transition:border-color .12s,background .12s}
+button.choice:hover:not(:disabled){border-color:var(--blue)}
+.choice .lab{font-weight:700;color:var(--accent);flex:none}
+.choice.sel{border-color:var(--blue);background:#12283c}
+.choice.correct{border-color:var(--good);background:#14301a}
+.choice.correct .lab{color:#81c784}
+.choice.wrong{border-color:var(--bad);background:#3a1c1b}
+.choice.wrong .lab{color:#ef9a9a}
+.choice.dontknow{border-style:dashed;color:var(--dim);justify-content:center}
+.expl{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:13px 14px;margin:12px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14.5px}
+.expl .ttl{font-weight:700;margin-bottom:5px}
+.timer{font-variant-numeric:tabular-nums;font-weight:700;font-size:26px;line-height:1.1}
+.timer.low{color:#ef9a9a}
+.jumpgrid{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
+.jumpgrid button{min-width:44px;min-height:42px;border-radius:8px;border:1px solid var(--border2);background:var(--surface2);color:var(--dim);padding:0 6px}
+.jumpgrid button.answered{background:#12314a;color:var(--text);border-color:var(--blue)}
+.jumpgrid button.cur{outline:2px solid var(--accent);color:var(--text)}
+.jumpgrid button.ok{border-color:var(--good);color:#81c784}
+.jumpgrid button.ng{border-color:var(--bad);color:#ef9a9a}
+.result-head{font-size:20px;font-weight:700;margin:0}
+.result-score{font-size:17px;margin-top:8px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
+.stat .v{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+.stat .k{color:var(--dim);font-size:12.5px;margin-top:2px}
+.resultitem{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;margin-bottom:8px}
+.resultitem .qtext{overflow-wrap:anywhere;white-space:pre-wrap;font-size:14.5px}
+.mark-ok{color:var(--good);font-weight:700;margin-right:8px}
+.mark-ng{color:var(--bad);font-weight:700;margin-right:8px}
+.tagbar{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--border);font-size:14px}
+.tagbar:last-child{border-bottom:none}
+.tagbar .tname{flex:1;min-width:0;overflow-wrap:anywhere}
+.tagbar .track{width:150px;flex:none;height:8px;background:var(--surface3);border-radius:4px;overflow:hidden}
+.tagbar .track>i{display:block;height:100%;background:var(--blue);border-radius:4px}
+.tagbar .tval{flex:none;font-variant-numeric:tabular-nums;color:var(--dim)}
+.tagbar .tval strong{color:var(--text)}
+.bars{display:flex;align-items:flex-end;gap:5px;height:116px;margin-top:10px}
+.bars .col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.bars .colbar{width:100%;max-width:34px;background:var(--blue);border-radius:4px 4px 0 0;min-height:2px}
+.bars .collab{font-size:10.5px;color:var(--faint);white-space:nowrap}
+.bars .colnum{font-size:11px;color:var(--dim);min-height:15px}
+
+/* ===== モーダル・メニュー・トースト ===== */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:80;display:flex;align-items:flex-start;justify-content:center;padding:6vh 16px 16px;overflow:auto}
+.modal{background:var(--surface2);border:1px solid var(--border2);border-radius:14px;width:100%;max-width:560px;max-height:92vh;overflow:auto;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.6);animation:pop .16s ease}
+@keyframes pop{from{opacity:0;transform:translateY(6px) scale(.99)}to{opacity:1;transform:none}}
+.modal h2{margin-top:0;font-size:17px}
+.menu{position:fixed;z-index:90;background:var(--surface2);border:1px solid var(--border2);border-radius:10px;min-width:220px;max-width:min(320px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;padding:5px;box-shadow:0 14px 38px rgba(0,0,0,.6);animation:pop .13s ease}
+.menu button{display:flex;width:100%;text-align:left;border-radius:7px;padding:10px 12px;min-height:42px;color:var(--text);align-items:center;gap:10px;font-size:14px}
+.menu button:hover{background:var(--surface3)}
+.menu button.danger{color:#ff8a80}
+.menu .sep{height:1px;background:var(--border);margin:5px 4px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:max(22px,env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));z-index:120;background:var(--surface3);border:1px solid var(--border2);color:var(--text);border-radius:10px;padding:11px 17px;max-width:calc(100vw - 28px);text-align:center;box-shadow:0 10px 28px rgba(0,0,0,.5);font-size:14px;animation:pop .16s ease}
+.csvbox{width:100%;min-height:150px;font-family:ui-monospace,Consolas,monospace;font-size:12px;white-space:pre}
+.colorpick{display:flex;gap:8px;flex-wrap:wrap}
+.colorpick button{width:38px;height:38px;border-radius:9px;border:2px solid transparent;padding:0}
+.colorpick button.on{border-color:#fff}
+.donut{flex:none}
+
+/* ===== レスポンシブ ===== */
+@media(max-width:1023px){
+  .panes{grid-template-columns:minmax(0,1fr)}
+  .qlist{max-height:430px}
+}
+@media(max-width:760px){
+  .lrow .date{display:none}
+  .lrow .meta{width:auto}
+  .tagbar .track{width:80px}
+}
+@media(max-width:639px){
+  .sidebar{width:56px;padding:0 6px 10px}
+  .brand{padding:12px 2px 10px;justify-content:center}
+  .brand .bname,.sidenav .slabel,.sidebar-note{display:none}
+  .sidenav button{justify-content:center;padding:11px 0}
+  .topbar{padding:9px 12px}
+  .page{padding:12px 12px 48px}
+  .page.narrow{padding-top:16px}
+  .lrow{padding:12px 10px;gap:9px}
+  .lrow .meta{display:none}
+  .lrow .name small{display:block}
+  .list-head,.list-foot{padding-left:12px;padding-right:12px}
+  .list-foot{gap:4px;font-size:12px;flex-wrap:nowrap;justify-content:space-between}
+  .list-foot label{flex-wrap:nowrap;white-space:nowrap}
+  .list-foot .range{white-space:nowrap}
+  .list-foot select{min-height:32px;padding:3px 24px 3px 8px}
+  .list-foot .iconbtn{width:28px;height:32px}
+  .rightpane{padding:16px 14px 18px}
+  .formtabs{margin-left:-14px;margin-right:-14px;padding:0 14px}
+  .formgrid{grid-template-columns:minmax(0,1fr) 128px;gap:10px}
+  .bigq{font-size:16.5px}
+  .modegrid{grid-template-columns:1fr}
+  .book-head .breadcrumb{flex:1 1 100%}
+  .overlay{padding:10px;align-items:flex-end}
+  .modal{border-radius:14px 14px 10px 10px;padding-bottom:max(20px,env(safe-area-inset-bottom,0px))}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside class="sidebar">
+<div class="brand"><span class="mark" id="brandMark"></span><span class="bname">暗記アプリ</span></div>
+<nav class="sidenav" id="nav" aria-label="メインナビゲーション"></nav>
+<div class="spacer"></div>
+<div class="sidebar-note">データはこの端末のブラウザ内に保存されます</div>
+</aside>
+<div class="maincol">
+<header class="topbar">
+<div class="searchbox" id="searchBox">
+<span class="sic" id="searchIcon"></span>
+<input type="search" id="globalSearch" placeholder="フォルダ、問題集、問題を検索" aria-label="フォルダ、問題集、問題を検索" autocomplete="off">
+<div id="searchResults"></div>
+</div>
+</header>
+<main id="app"></main>
+</div>
+</div>
+<div id="layer"></div>
+<input type="file" id="jsonFileInput" accept=".json,application/json" style="display:none">
+<input type="file" id="fileInput" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" style="display:none">
+<script>
+"use strict";
+/* ===== 初期データ: 問題集「金属材料」183問 [問題文, 正解[], 選択肢(記号順)[], 解説, タグ[]] ===== */
+var SEED = [["次の文は、金属の特性について述べたものである。正しいものを選べ。",["鉄、銅及びアルミニウムの比重を大きい順番に並べると、銅、鉄、そしてアルミニウムとなる。"],["鉄、銅及びアルミニウムの融点を高い順番に並べると、銅、鉄、そしてアルミニウムとなる。","鉄、銅及びアルミニウムの比重を大きい順番に並べると、銅、鉄、そしてアルミニウムとなる。","一般に、金属の多結晶体は異方性をもっているが、単結晶は等方的である。","金属の種類によっては、ある温度になると結晶構造が変化するものがあるが、これを磁気変態という。"],"(a) 鉄、銅及びアルミニウムの融点は、それぞれ1537℃、1083℃そして660℃である。(b) 鉄、銅及びアルミニウムの比重は、それぞれ7.8、8.9そして2.7である。(c) 単結晶は異方性を有しているが、多結晶体は近似的に等方的と考えてよい。TMCP鋼などのように等方的とはいえないものもある。(d) 磁気変態ではなく、同素変態という。 出典: 1.1.1",["金属の特性・組織","金属の特性"]],["次の文は、鋼の組織と特性について述べたものである。正しいものを選べ。",["常温付近においては、鉄はフェライトと呼ばれる組織を有し、この結晶構造は体心立方構造である。"],["常温付近においては、鉄はフェライトと呼ばれる組織を有し、この結晶構造は体心立方構造である。","オーステナイトは、γ鉄中に約0.2%以下の炭素を固溶した固溶体である。","パーライトはフェライトとセメンタイトの層状組織であり、靭性に富み、セメンタイトより硬い。","セメンタイトは鉄と炭素が化合した金属間化合物(Fe3C)で、複雑な結晶構造のために軟らかい。"],"(b) オーステナイトは約2%以下の炭素を固溶している。(c) パーライトの硬さは、セメンタイトより軟らかい。(d) セメンタイトの結晶構造は複雑であるため、硬い。 出典: 1.1.2",["金属の特性・組織","鋼の組織と特性"]],["次の文は、鉄－炭素系の状態図について述べたものである。正しいものを選べ。",["フェライトに固溶できる炭素量は非常に少ない。"],["フェライトに固溶できる炭素量は非常に少ない。","亜共析鋼は、炭素量が0.8%以上の炭素鋼で、フェライトとパーライトの混合組織を有する。","過共析鋼は、炭素量が0.8%以下の炭素鋼で、フェライトとセメンタイトの混合組織を有する。","鋼は、磁気変態点以下の温度では常磁性体である。"],"(a) フェライト中の炭素の固溶量は、0.02%である。(b) 亜共析鋼は、炭素量が0.8%未満のものをいう。(c) 過共析鋼は、炭素量が0.8%を超えるものをいう。(d) 鋼の磁気変態点は768℃で、この温度以下では強磁性体である。 出典: 1.1.3",["金属の特性・組織","鉄－炭素系の状態図"]],["次の文は、固溶体について述べたものである。正しいものを選べ。",["固溶体には、侵入形と置換形があり、純金属と比べると硬さは増大する。"],["固溶体には、侵入形と置換形があり、純金属と比べると硬さは増大する。","γ鉄中に約2%以下の炭素を固溶した固溶体をフェライトという。","α鉄にわずかの炭素を固溶した固溶体をオーステナイトという。","侵入形の固溶体をつくる溶質原子の大きさは、溶媒原子の場合よりも大きい。"],"(a) 侵入形と置換形のいずれの場合にも、結晶格子がゆがむため硬くなる。(b) 鉄中に約2%以下の炭素を固溶した固溶体をオーステナイトという。(c) α鉄にわずか(0.02%以下)の炭素を固溶した固溶体をフェライトという。(d) 侵入形の固溶体をつくる溶質原子の大きさは、置換形の場合よりも小さい。 出典: 1.1.4",["金属の特性・組織","固溶体"]],["次の文は、金属の常温の結晶構造について述べたものである。正しいものを選べ。",["アルミニウムは面心立方構造、鉄は体心立方構造、そしてマグネシウムは密方六方構造である。"],["アルミニウムは面心立方構造、鉄は体心立方構造、そしてマグネシウムは密方六方構造である。","銅は体心立方構造、モリブデンは面心立方構造、そしてチタンは密方六方構造である。","ニッケルは密方六方構造、タングステンは面心立方構造、そして亜鉛は体心立方構造である。","金は面心立方構造、クロムは密方六方構造、そして銀は体心立方構造である。"],"面心立方構造のものは、アルミニウム、銅、金そして銀、体心立方構造のものは、鉄、モリブデン、タングステンそしてクロム、密方六方構造のものは、マグネシウム、チタンそして亜鉛である。 出典: 1.1.5",["金属の特性・組織","金属の常温の結晶構造"]],["次の文は、金属の同素変態について述べたものである。正しいものを選べ。",["ある温度を境に、金属の種類によっては結晶構造が変化する現象と同素変態という。"],["炭素鋼を高温で長時間加熱すると結晶粒は粗大化するが、この現象は同素変態の一種である。","ある温度を境に、金属の種類によっては結晶構造が変化する現象と同素変態という。","アルミニウムにおいては同素変態が起こる。","鉄においては同素変態は起こらない。"],"(a) 結晶粒が粗大化する温度は、特定の温度ではないため、同素変態とはいわない。(c) アルミニウムには同素変態はない。(d) 鉄は、910℃でα鉄からγ鉄に、そして1390℃でγ鉄からδ鉄に同素変態する。 出典: 1.1.6",["金属の特性・組織","金属の同素変態"]],["次の文は、金属の異方性について述べたものである。正しいものを選べ。",["金属を圧延したり、再結晶させると、異方性が生じるようになる。"],["金属を圧延したり、再結晶させると、異方性が生じるようになる。","単結晶よりも多結晶体の方針が異方性は生じやすい。","焼入れ・焼戻しを行うと、異方性が生じやすくなる。","TMCP鋼（熱加工制御鋼）には、一般には音響異方性はない。"],"(a) 圧延によって生じた組織を圧延集合組織（各種変形によるものを変形集合組織という）、そして加熱によって再結晶したものを再結晶集合組織といい、異方性をもつ。(b) 多結晶体よりも単結晶の方が異方性は生じやすい。(c) 焼入れ・焼戻しを行うと、異方性は生じにくくなる。(d) TMCP鋼には、一般には音響異方性がある。 出典: 1.1.7",["金属の特性・組織","金属の異方性"]],["次の文は、炭素鋼について述べたものである。正しいものを選べ。",["鉄中の炭素量が約2%以下のものを鋼といい、それ以上の炭素を含むものを鋳鉄という。"],["鉄中の炭素量が約2%以下のものを鋼といい、それ以上の炭素を含むものを鋳鉄という。","フェライトは硬くて脆く、セメンタイトは軟らかい。","亜共析鋼では、炭素量が多くなるほど、フェライトが多くなる。","フェライトとパーライトの混合組織をセメンタイトという。"],"(b) フェライトは軟らかく、セメンタイトは硬くて脆い。(c) 亜共析鋼では、炭素量が多くなるとパーライトが多くなる。(d) フェライトとセメンタイトの混合組織をパーライトという。 出典: 1.1.8",["金属の特性・組織","炭素鋼"]],["次の文は、炭素鋼の固溶体について述べたものである。正しいものを選べ。",["オーステナイトはγ鉄に炭素が固溶したもので、面心立方構造で、ねばく、常磁性体である。"],["炭素原子は鉄原子よりかなり小さいため、置換形固溶体を形成する。","オーステナイトはγ鉄に炭素が固溶したもので、面心立方構造で、ねばく、常磁性体である。","フェライトはα鉄に炭素が固溶したもので、面心立方構造で、常磁性体である。","フェライト中には多くの炭素を固溶できるが、オーステナイト中にはわずかの炭素しか固溶できない。"],"(a) 置換形ではなく、侵入形固溶体を形成する。(c) フェライトはα鉄に炭素が固溶したもので、体心立方構造で、強磁性体である。(d) フェライト中にはわずかの炭素しか固溶できないが、オーステナイト中には多くの炭素を固溶できる。 出典: 1.1.9",["金属の特性・組織","炭素鋼の固溶体"]],["次の文は、炭素鋼の共析反応（723℃で起こる）について述べたものである。正しいものを選べ。",["高温から温度を下げる場合を考えると、オーステナイトからフェライトとセメンタイトがともに析出する。"],["高温から温度を下げたときに生成されるパーライトは、フェライトよりも軟らかいのが特徴である。","高温から温度を下げる場合を考えると、オーステナイトからフェライトとセメンタイトがともに析出する。","共析反応は、変態ではない。","共析反応は0.8%炭素鋼で起こり、高温から温度が低下した場合に生成する混合組織をマルテンサイトという。"],"(a) パーライトは軟らかいフェライトと、硬くて脆いセメンタイトの混合組織であるため、フェライトよりも硬い。(c) これは変態の一種であり、A1変態という。(d) 生成される混合組織をパーライトという。 出典: 1.1.10",["金属の特性・組織","炭素鋼の共析反応（723℃で起こる）"]],["次の文は、金属の特性について述べたものである。正しいものを選べ。",["鉄、銅及びアルミニウムの融点を高い順番に並べると、鉄、銅そしてアルミニウムとなる。"],["鉄、銅及びアルミニウムの融点を高い順番に並べると、鉄、銅そしてアルミニウムとなる。","鉄、銅及びアルミニウムの比重を大きい順番に並べると、鉄、銅そしてアルミニウムとなる。","一般に、金属の多結晶体は異方性をもっているが、単結晶は等方的である。","金属の種類によっては、ある温度になると結晶構造が変化するものがあるが、これを磁気変態という。"],"金属の融点は鉄（約1537℃）、銅（約1083℃）、アルミニウム（約660℃）の順に高い。したがって(a)が正しい。比重は銅（約8.9）、鉄（約7.8）、アルミニウム（約2.7）の順に大きいため、鉄を銅より大きいとする(b)は誤りである。単結晶では結晶方位によって物理的性質が異なる異方性を示す。一方、方位がランダムな多結晶体は、各結晶粒の性質が平均化され、一般に巨視的には等方的とみなせるため(c)も誤り。同素変態とは温度変化などにより結晶構造が変化する現象であり、磁気変態とは区別される。したがって正答は(a)である。\n出典: 1.1.11",["金属の特性・組織","金属の特性"]],["次の文は、金属の特性について述べたものである。正しいものを選べ。",["一般に、金属の多結晶体は等方的であるが、単結晶は異方性をもっている。"],["鉄、銅及びアルミニウムの融点を高い順番に並べると、銅、鉄、そしてアルミニウムとなる。","鉄、銅及びアルミニウムの比重を大きい順番に並べると、鉄、銅そしてアルミニウムとなる。","一般に、金属の多結晶体は等方的であるが、単結晶は異方性をもっている。","金属の種類によっては、ある温度になると結晶構造が変化するものがあるが、これを磁気変態という。"],"単結晶は結晶方位によって性質が異なるため異方性を示す。多結晶体では結晶粒の方位がランダムであれば、各方向の性質が平均化され、一般に巨視的には等方的とみなせる。したがって(c)が正しい。鉄・銅・アルミニウムの融点は鉄、銅、アルミニウムの順に高く、比重は銅、鉄、アルミニウムの順に大きい。また、結晶構造が温度によって変化する現象は同素変態であり、磁気変態とは異なる。\n出典: 1.1.12",["金属の特性・組織","金属の特性"]],["次の文は、金属の特性について述べたものである。正しいものを選べ。",["金属の種類によっては、ある温度になると結晶構造が変化するものがあるが、これを同素変態という。"],["鉄、銅及びアルミニウムの融点を高い順番に並べると、鉄、銅そしてアルミニウムとなる。","鉄、銅及びアルミニウムの比重を大きい順番に並べると、鉄、銅そしてアルミニウムとなる。","一般に、金属の多結晶体は異方性をもっているが、単結晶は等方的である。","金属の種類によっては、ある温度になると結晶構造が変化するものがあるが、これを同素変態という。"],"同素変態は、温度や圧力の変化に伴い、同じ金属元素の結晶構造が別の構造に変わる現象である。鉄では温度によって体心立方構造のα鉄、面心立方構造のγ鉄、体心立方構造のδ鉄へと変化する。磁気変態は結晶構造の変化ではなく、磁性が変化する現象である。したがって、結晶構造の変化を同素変態と説明する(d)が正しい。\n出典: 1.1.13",["金属の特性・組織","金属の特性"]],["次の文は、体心立方格子（BCC）の結晶構造について述べたものである。正しいものを選べ。",["立方体の八つの角隅に1個ずつと、立方体の中心に1個の原子が配列している。"],["立方体の八つの角隅に1個ずつと、六つの面の中心に1個ずつ原子が配列している。","立方体の八つの角隅に1個ずつと、立方体の中心に1個の原子が配列している。","立方体の八つの角隅に1個ずつの原子が配列している。","正六角形の上面と底面の六つの角隅と中心に1個ずつと、上面と底面の中間に3個の原子が配列している。"],"体心立方格子（BCC）は、立方体の8つの頂点に原子があり、さらに立方体の中心に1個の原子が配置された構造である。単位格子内の原子数は、頂点の原子が8個×1/8で合計1個、中心の原子が1個なので、合計2個となる。面の中心に原子があるのは面心立方格子（FCC）であり、正六角柱状の配置は六方最密構造（HCP）である。したがって(b)が正しい。\n出典: 1.1.14",["金属の特性・組織","体心立方格子（BCC）の結晶構造"]],["次の文は、面心立方格子（FCC）の結晶構造について述べたものである。正しいものを選べ。",["立方体の八つの角隅に1個ずつと、六つの面の中心に1個ずつ原子が配列している。"],["立方体の八つの角隅に1個ずつと、六つの面の中心に1個ずつ原子が配列している。","立方体の八つの角隅に1個ずつと、立方体の中心に1個の原子が配列している。","立方体の八つの角隅に1個ずつの原子が配列している。","正六角形の上面と底面の六つの角隅と中心に1個ずつと、上面と底面の中間に3個の原子が配列している。"],"面心立方格子（FCC）は、立方体の8つの頂点に加え、6つの面の中心にそれぞれ原子が配置された構造である。単位格子内の原子数は、頂点分が1個、面心分が6×1/2＝3個で、合計4個となる。立方体の中心に原子がある構造は体心立方格子（BCC）、頂点だけに原子がある構造は単純立方格子である。したがって(a)が正しい。\n出典: 1.1.15",["金属の特性・組織","面心立方格子（FCC）の結晶構造"]],["次の文は、純鉄を加熱する際に起こる変態について述べたものである。正しいものを選べ。",["A2変態点（768℃）以上では強磁性体でなくなる。"],["A3変態点（910℃）で面心立方晶から体心立方晶へ変態する。","A4変態点（1390℃）で体心立方晶から面心立方晶へ変態する。","A2変態点（768℃）以上では強磁性体でなくなる。","ある温度で同素変態するが磁気変態特性は変化しない。"],"純鉄には温度によって磁性や結晶構造が変化する温度がある。約768℃のA2変態点では、結晶構造は体心立方構造のまま、強磁性から常磁性へ変化する。約910℃のA3変態点ではα鉄（体心立方）からγ鉄（面心立方）へ、約1390℃のA4変態点ではγ鉄（面心立方）からδ鉄（体心立方）へ変化する。したがって、A2変態点以上で強磁性を示さなくなる(c)が正しい。A2は磁気変態、A3・A4は同素変態である。\n出典: 1.1.16",["金属の特性・組織","純鉄を加熱する際に起こる変態"]],["次の文は、A金属とB金属の二元合金の結晶構造の特徴について述べたものである。正しいものを選べ。",["互いに固溶しない場合には、純金属であるA金属とB金属のそれぞれの結晶粒が機械的に混合され隣り合って存在する。"],["互いに固溶しない場合には、純金属であるA金属とB金属のそれぞれの結晶粒が機械的に混合され隣り合って存在する。","固溶する場合には置換形固溶体と侵入形固溶体があり、純金属より軟らかく、かつ粘くなる。","固溶体が純金属より軟らかくなるのは、結晶格子にひずみが生じるためである。","金属間化合物を形成すると、その合金は塑性変形しやすくなる。"],"A金属とB金属が互いに固溶しない場合、両者はそれぞれ独立した結晶相として存在し、組織中ではA金属の結晶粒とB金属の結晶粒が隣り合う。したがって(a)が正しい。固溶体では溶質原子が母相の格子に入り、原子サイズの違いなどによって格子ひずみが生じる。このひずみは転位の移動を妨げるため、一般には純金属より硬く、強くなる傾向がある。金属間化合物は規則的な化学組成・結晶構造を持ち、一般に硬くてもろいものが多く、塑性変形しやすいとは限らない。\n出典: 1.1.17",["金属の特性・組織","A金属とB金属の二元合金の結晶構造の特徴"]],["次の文は、金属が凝固する際の現象について述べたものである。誤っているものを選べ。",["金属の凝固は一般に結晶粒界から徐々に始まり、最後は結晶粒の中心部で完了する。"],["全体が一つの結晶粒である結晶は単結晶と呼ばれる。","一般の多結晶体では各結晶粒の方位がばらばらであるため、全体としては異方性を示さない。","多結晶体であっても、凝固条件や凝固後の圧延などの処理によって結晶粒の方向が一定の方位に揃う傾向がある場合には異方性を示す。","金属の凝固は一般に結晶粒界から徐々に始まり、最後は結晶粒の中心部で完了する。"],"金属の凝固は一般に結晶粒界から徐々に始まり、最後は結晶粒の中心部で完了する。 出典: 1.1.18",["金属の特性・組織","金属が凝固する際の現象"]],["次の文は、下図の亜共析鋼（0.3%C炭素鋼）の標準組織写真について述べたものである。誤っているものを選べ。",["黒い部分はパーライトで、フェライトとオーステナイトの層状組織である。"],["白い部分はフェライトで、α鉄又はδ鉄にCが固溶した固溶体である。","黒い部分はパーライトで、フェライトとオーステナイトの層状組織である。","パーライトはC含有量にほぼ比例して増加し、0.8%Cですべてパーライトとなる。","パーライトはフェライトより強く硬い。"],"亜共析鋼（炭素量0.3%）を適切に冷却した標準組織では、白く見える部分がフェライト、黒く見える部分がパーライトである。フェライトはα鉄に少量の炭素が固溶した組織であり、パーライトはフェライトとセメンタイトが層状に並んだ組織である。したがって、黒い部分をフェライトとオーステナイトの層状組織と説明する(b)が誤りである。炭素量が増えるほどパーライトの割合は増加し、共析組成（約0.8%C）ではほぼ全体がパーライトとなる。パーライトはフェライト単独より硬く、強い。\n出典: 1.1.19",["金属の特性・組織","下図の亜共析鋼（0.3%C炭素鋼）の標準組織写真"]],["次の文は、金属の変態又は変態点について述べたものである。誤っているものを選べ。",["純鉄がA3変態点で冷却時に体積が膨張するのは、体心立方格子から面心立方格子に結晶構造が変化するためである。"],["温度を上昇又は降下させた場合などに、ある結晶構造から他の結晶構造に変化する現象である。","加熱の時は、冷却の時より変態点は若干高めの温度となる傾向がある。","純鉄はA2変態点で、γ鉄からα鉄に変態する際にわずかに体積が膨張する。","純鉄がA3変態点で冷却時に体積が膨張するのは、体心立方格子から面心立方格子に結晶構造が変化するためである。"],"変態とは、温度変化などによって金属の結晶構造や相の状態が変化する現象である。加熱時と冷却時では変態の進行に遅れが生じるため、実際の変態温度は異なり、一般に加熱時の変態点は冷却時より高くなる傾向がある。純鉄はA2点で磁気変態し、A3点ではα鉄（体心立方）とγ鉄（面心立方）の間で同素変態する。A3点で冷却すると、面心立方から体心立方へ変化するため体積は膨張する。選択肢(d)は変化前後の結晶構造の向きを逆に述べているため誤りである。\n出典: 1.1.20",["金属の特性・組織","金属の変態又は変態点"]],["次の文は、Fe-C固溶体について述べたものである。正しいものを選べ。",["C原子はFe原子に比べると非常に小さいため、すべて侵入形固溶体となる。"],["C原子はFe原子に比べると非常に小さいため、すべて侵入形固溶体となる。","C原子はFe原子に比べると非常に小さいため、すべて置換形固溶体となる。","フェライトはオーステナイトに比べて多量のC原子を固溶できる。","α固溶体にはδ固溶体に比べて多量のC原子が固溶できる。"],"炭素原子は鉄原子に比べて非常に小さいため、鉄の結晶格子のすき間に入り込む侵入形固溶体を形成する。置換形固溶体のように鉄原子の位置を炭素原子が置き換えるのではない。フェライト（α鉄）は体心立方構造で炭素の固溶限が非常に小さい一方、オーステナイト（γ鉄）は面心立方構造で、フェライトより多くの炭素を固溶できる。また、δ鉄も体心立方構造であり、炭素の固溶限はα鉄より大きい。したがって(a)が正しい。\n出典: 1.1.21",["金属の特性・組織","Fe-C固溶体"]],["次の文は、炭化物（Fe3C）について述べたものである。正しいものを選べ。",["Fe3Cは213℃で磁気変態する。"],["Fe3Cはパーライトと呼ばれる炭化物である。","Fe3Cは結晶構造が複雑で、性質は硬く粘り強い。","Fe3Cは213℃で磁気変態する。","Fe3Cは213℃以上では強磁性を示す。"],"Fe3Cはセメンタイトと呼ばれる鉄と炭素の化合物であり、パーライトそのものではない。パーライトはフェライトとセメンタイトが層状に並んだ組織である。セメンタイトは複雑な結晶構造を持ち、硬くてもろい性質を示す。セメンタイトは約210～213℃に磁気変態点を持ち、それより低温では強磁性、高温では常磁性となる。したがって「Fe3Cは213℃で磁気変態する」とする(c)が正しい。\n出典: 1.1.22",["金属の特性・組織","炭化物（Fe3C）"]],["次の文は、共析反応（A1変態）について述べたものである。誤っているものを選べ。",["炭素量が0.8%以下の亜共析鋼は、共析反応によってセメンタイトとパーライトの混合組織になる。"],["冷却時には結晶構造が面心立方晶から体心立方晶へ同素変態する。","冷却時にはCが拡散してセメンタイトが析出する。","炭素量が0.8%以下の亜共析鋼は、共析反応によってセメンタイトとパーライトの混合組織になる。","A1変態点は723℃である。"],"共析反応（A1変態）では、約0.8%Cのオーステナイトが冷却時にフェライトとセメンタイトの層状組織であるパーライトへ変化する。反応は炭素の拡散を伴う。亜共析鋼（共析組成より炭素量が少ない鋼）では、A1変態に達する前に初析フェライトが生成しており、残ったオーステナイトがパーライトに変わる。そのため最終組織は初析フェライトとパーライトの混合組織であり、セメンタイトとパーライトの混合組織ではない。したがって(c)が誤りである。\n出典: 1.1.23",["金属の特性・組織","共析反応（A1変態）"]],["次の文は、金属の塑性変形の機構（すべり）について述べたものである。誤っているものを選べ。",["金属が弾性変形する時にも、すべりの現象が生じる。"],["すべり面となる原子面は、その面上に最も多くの原子が存在する最密原子面である。","よく研磨した金属を塑性変形させると、表面にすべり線と呼ばれる模様が観察される。","金属が弾性変形する時にも、すべりの現象が生じる。","すべりの特徴として、すべりの前後で原子の配列に変化がないことがあげられる。"],"金属の塑性変形は、主に結晶内部のすべりによって生じる。すべりは、特定の結晶面（すべり面）に沿って原子面が相対的に移動する現象であり、一般に原子が密に並ぶ面がすべり面となりやすい。塑性変形させた金属表面を観察すると、すべりが生じた跡がすべり線として現れる。一方、弾性変形では原子間距離や結合角が可逆的に変化するだけで、原子面が不可逆的に移動するすべりは生じない。したがって(c)が誤りである。\n出典: 1.1.24",["金属の特性・組織","金属の塑性変形の機構（すべり）"]],["次の文は、金属の塑性変形（すべり）について述べたものである。誤っているものを選べ。",["すべり面の両側の原子全体が一斉にすべると仮定して計算したすべりに必要な応力値は、実測値とほぼ一致する。"],["塑性変形はすべりによって生じ、すべりは転位の運動によって生じる。","すべり面の両側の原子全体が一斉にすべると仮定して計算したすべりに必要な応力値は、実測値とほぼ一致する。","すべりの現象は、全体が一斉にするべるのではなく、部分的なすべりが広がって最終的には全体がすべると考えられている。","すべりの原因である転位は格子欠陥の一種である。"],"すべりは、結晶面の両側にある原子全体が一斉に移動することで起こるのではなく、転位という線状の格子欠陥が結晶内を移動することで進行する。転位が少しずつ移動すれば、比較的小さな応力でも塑性変形が可能となる。原子全体を同時に移動させると仮定した理論せん断応力は、実測値より非常に大きくなる。したがって「理論値と実測値がほぼ一致する」とする(b)が誤りである。\n出典: 1.1.25",["金属の特性・組織","金属の塑性変形（すべり）"]],["次の文は、金属の加工（塑性変形）について述べたものである。正しいものを選べ。",["冷間加工は、再結晶温度以下で行われる。"],["冷間加工は、再結晶温度以下で行われる。","熱間加工は、加工硬化による強度の向上を目的として行われる。","TMCP鋼は、冷間加工材である。","冷間加工材を焼きなますと大部分の内部応力がなくなるが、硬さは変化しない。"],"冷間加工は、一般に再結晶温度以下で行う加工であり、加工によって転位密度が増加するため加工硬化が生じ、強さや硬さが増す一方で延性は低下する。熱間加工は再結晶温度以上で行い、加工中または加工後に再結晶が進むため、加工硬化が蓄積しにくい。TMCP鋼は圧延温度や冷却条件を制御して製造する鋼であり、冷間加工材ではない。冷間加工材を焼なますと、回復・再結晶によって内部ひずみが減少するとともに硬さも一般に低下する。したがって(a)が正しい。\n出典: 1.1.26",["金属の特性・組織","金属の加工（塑性変形）"]],["次の文は、金属の再結晶について述べたものである。誤っているものを選べ。",["高張力鋼は、圧延温度と再結晶温度の関係を巧みに組み合わせて優れた機械的性質を得た鋼である。"],["高張力鋼は、圧延温度と再結晶温度の関係を巧みに組み合わせて優れた機械的性質を得た鋼である。","ある温度（範囲）で、変形した大きいひずみを有する結晶粒の境界に、ひずみがない新しい結晶の核が発生し、これが次第に成長し、全部が新しい結晶粒に置き換わってしまうことを、再結晶という。","再結晶温度を超えて更に加熱温度を上げると、結晶粒が大きく成長し粗大化する。","再結晶温度以上で加工することを熱間加工という。"],"TMCP鋼（熱加工制御鋼）のことである。TMCP鋼（熱加工制御鋼）は高張力鋼の一種であるが、高張力鋼はTMCP鋼が開発される以前より用いられてきている。 出典: 1.1.27",["金属の特性・組織","金属の再結晶"]],["次の文は、金属の再結晶温度以下での塑性変形について述べたものである。誤っているものを選べ。",["金属を塑性変形させると、同素変態が起こる。"],["金属は、一般に塑性変形の能力が大きいのが特徴の一つである。","金属を塑性変形させると、内部応力が発生し、硬化する。","金属を塑性変形させると、同素変態が起こる。","金属を塑性変形させると、結晶粒が変形して変形集合組織となり、異方性が生じることがある。"],"金属を加工しても一般に結晶構造は変化しない。 出典: 1.1.28",["金属の特性・組織","金属の再結晶温度以下での塑性変形"]],["次の文は、金属の結晶粒について述べたものである。誤っているものを選べ。",["結晶粒の大きさは、金属の凝固過程で決まり、その後の熱処理で変化することはない。"],["一つの核から成長したそれぞれの結晶を結晶粒という。","超音波が結晶粒界で散乱するのは、超音波の伝搬方向に対して結晶粒界の両側の結晶の方位が異なるために超音波の伝搬速度（音速）が異なるためである。","結晶粒の大きさは、金属の凝固過程で決まり、その後の熱処理で変化することはない。","結晶粒の境界を結晶粒界という。"],"再結晶温度を超えて熱処理すると、結晶粒は粗大化する。 出典: 1.1.29",["金属の特性・組織","金属の結晶粒"]],["次の文は、熱処理の一般事項について述べたものである。正しいものを選べ。",["適切な加熱や冷却によって材料の組織を調整し、所要の特性を与える操作を熱処理という。"],["熱処理によって組織を調整することはできるが、機械的性質を変えることはできない。","適切な加熱や冷却によって材料の組織を調整し、所要の特性を与える操作を熱処理という。","熱処理によって結晶粒が微細化すると、強さは減少する。","熱処理は鋼にのみ行われ、アルミニウムやステンレス鋼には行われない。"],"(a) 処理によって、組織の調整ができるとともに、それに伴って機械的性質は変化する。(c) 結晶粒が微細化すると、一般に強さは増大する。(d) 熱処理は、アルミニウムやステンレス鋼に対しても行われる。 出典: 1.2.1",["熱処理","熱処理の一般事項"]],["次の文は、炭素鋼の焼きならしについて述べたものである。正しいものを選べ。",["焼きならしをすると、結晶粒が微細化し、切削性が向上する。"],["亜共析鋼と過共析鋼では、焼きならしをするときの加熱温度は変わらない。","焼きならしをすると、結晶粒が微細化し、切削性が向上する。","焼きならしをしても、結晶粒の大きさは変化しない。","焼きならし状態では、炭素量が1%以下の範囲においては、炭素量の増加に伴って引張強さ、伸びとも増加する。"],"(a) 亜共析鋼においてはA3線より、そして過共析鋼ではAcm線より約60℃高温になるまで加熱する。(c) 焼きならしをすると、結晶粒は微細化する。(d) 炭素量の増加に伴って、引張強さは増加するが、伸びは減少する。 出典: 1.2.2",["熱処理","炭素鋼の焼きならし"]],["次の文は、鋼の球状化焼きなましについて述べたものである。正しいものを選べ。",["冷間加工の途中で軟らかくする操作を、中間焼きなましという。"],["完全焼きなましと拡散焼きなましを比較すると、完全焼きなましの方が加熱温度が高い。","応力除去焼きなましをすると残留応力を少なくすることができるが、残留応力が除去される割合は、加熱温度を高くして短時間で熱処理するよりも、加熱温度を低めにして長時間熱処理する方が効果的である。","フェライトは一般には板状であるが、これを球状化させる操作を球状化焼きなましという。","冷間加工の途中で軟らかくする操作を、中間焼きなましという。"],"(a) 拡散焼きなましの方が加熱温度は高い。(b) 加熱温度を高くすると、短時間でも効果が大きい。(c) セメンタイトを球状化する操作を球状化焼きなましという。 出典: 1.2.3",["熱処理","鋼の球状化焼きなまし"]],["次の文は、鋼の焼き入れについて述べたものである。正しいものを選べ。",["焼き入れをした際に生成される組織の形成速度は、非常に遅い。"],["焼き入れをすると硬さが増大するが、これはフェライトが形成されるためである。","焼き入れをする際に焼き入れ時の冷却速度が変化しても、硬さは変化しない。","炭素量が変化しても、焼き入れをする際の加熱温度は変える必要はない。","焼き入れをした際に生成される組織の形成速度は、非常に遅い。"],"(a) 焼き入れをして硬さが増大するのは、マルテンサイトが形成されるためである。(b) 焼き入れ時の冷却速度が遅いほど、硬さは小さくなる。(c) 炭素量に応じて、加熱温度は変化させる必要がある。 出典: 1.2.4",["熱処理","鋼の焼き入れ"]],["次の文は、鋼の焼き戻しについて述べたものである。正しいものを選べ。",["焼き入れ・焼き戻しをして鋼の性質を調整することを調質という。"],["焼き戻し温度は、一般に共析温度以上である。","200℃付近で行われる処理を低温焼き戻しといい、温度が高くなるとともに、硬さは大きくなる。","焼き入れ・焼き戻しをして鋼の性質を調整することを調質という。","構造用合金鋼を焼き戻して、衝撃値が低下することはない。"],"(a) 焼戻温度は、一般に共析温度以下である。(b) 温度が高くなるとともに、硬さは低下する。(d) Mn鋼やNi-Cr鋼を450〜600℃に焼戻した後に徐冷すると、衝撃値は低下してもろくなることがあり、これを焼戻ぜい性という。 出典: 1.2.5",["熱処理","鋼の焼き戻し"]],["次の文は、オーステナイト系ステンレス鋼の固溶化熱処理について述べたものである。正しいものを選べ。",["この熱処理の目的は、ステンレス鋼中のクロム炭化物を分解して炭素を鋼中に固溶させることである。"],["この熱処理の目的は、ステンレス鋼中のクロム炭化物を分解して炭素を鋼中に固溶させることである。","固溶化熱処理に際しては、適切な温度に加熱後に徐冷することが重要である。","固溶化熱処理をしたあと、500℃〜800℃にある時間、加熱・保持することを安定化熱処理という。","固溶化熱処理の標準時間は、板厚25mmあたり2時間以上である。"],"(b) 固溶化熱処理に際しては、加熱後に急冷することが重要である。(c) 固溶化熱処理をしたあと、500〜800℃にある時間、加熱・保持することを敏化熱処理（鋭敏化熱処理）という。(d) 固溶化熱処理の標準時間は、板厚25mmあたり1時間以上である。 出典: 1.2.6",["熱処理","オーステナイト系ステンレス鋼の固溶化熱処理"]],["次の文は、アルミニウムの熱処理について述べたものである。正しいものを選べ。",["時効硬化を起こす合金を熱処理合金といい、Al-Cu合金はその代表例である。"],["冷間加工によって変化した機械的性質などを再結晶温度以下の温度に加熱して加工前の状態に戻すことを、焼きなましという。","焼きなましによって、伸びは減少し、強さは増加する。","時効硬化を起こす合金を熱処理合金といい、Al-Cu合金はその代表例である。","時効硬化を起こすのは析出物が形成されるためであり、析出物の大きさが大きくなるとともに、強さは増大する。"],"(a) 焼きなましを行うには、再結晶温度以上に加熱する必要がある。(b) 焼きなましによって、伸びは増大し、強さは減少する。(d) 小さな析出物が多数存在する時に強さは大きく、析出物の大きさが大きくなると、強さは減少する。 出典: 1.2.7",["熱処理","アルミニウムの熱処理"]],["次の文は、各種金属の熱処理について述べたものである。正しいものを選べ。",["Cu-Zn合金の時期割れ対策として、ひずみ取り焼きなましが有効である。"],["炭素鋼の熱処理によって、組織は変化するが、磁気的性質は変化しない。","Cu-Zn合金の時期割れ対策として、ひずみ取り焼きなましが有効である。","炭素鋼の焼き入れは、オーステナイト化温度から急冷して硬化させる操作であり、そのときパーライトが形成される。","アルミニウムの非熱処理合金は、熱処理によって機械的性質を変えることはできない。"],"(a) 熱処理によって、炭素鋼の磁気的性質も変化する。(c) 炭素鋼を焼き入れすると、マルテンサイトが形成される。(d) 非熱処理合金も、熱処理をすることによって機械的性質は変化する。 出典: 1.2.8",["熱処理","各種金属の熱処理"]],["次の文は、各種熱処理について述べたものである。正しいものを選べ。",["連続冷却変態図は、溶接した時の熱影響部の組織を推定するのに有用である。"],["焼きなましにおいては空冷するが、焼きならしにおいては徐冷する。","炭素鋼を焼き入れしてマルテンサイトが形成されると、材料は収縮する。","焼戻しは、低温焼き戻しと高温焼き戻しに大別されるが、焼戻しをした材料がぜい化することはない。","連続冷却変態図は、溶接した時の熱影響部の組織を推定するのに有用である。"],"(a) 焼きなましにおいては徐冷し、焼きならしにおいては空冷する。(b) マルテンサイトが形成されると、材料は膨張する。(c) 低Mn鋼やNi-Cr鋼を450〜600℃に焼戻した後に徐冷すると、衝撃値は低下してもろくなることがあり、これを焼戻ぜい性という。 出典: 1.2.9",["熱処理","各種熱処理"]],["次の文は、各種熱処理について述べたものである。正しいものを選べ。",["調質をして良好な性質を得るためには、まず十分な焼き入れをしておく必要がある。"],["調質をして良好な性質を得るためには、まず十分な焼き入れをしておく必要がある。","高温焼き戻しを行うと、パーライト中のセメンタイトは成長するが、同じ焼き戻し温度では、焼き戻し時間が短い方がセメンタイトの大きさは大きい。"],"(b) セメンタイトは、同じ焼戻温度では焼戻時間が長くなるとともに、大きく成長する。また、同じ焼戻時間では、焼戻温度が高い方が大きく成長する。(c) 焼き入れの仕方によってはオーステナイトが残留するため、室温まで冷却後、さらに引き続いて0℃以下の温度にまで冷却する（サブゼロ処理という）のがよい。(d) 高温で長時間時間をかけないと、偏析している元素を均質化させることはできない。 出典: 1.2.10",["熱処理","各種熱処理"]],["次の文は、マルテンサイトについて述べたものである。正しいものを選べ。",["多くの変態は、原子が拡散することによって起こるが、マルテンサイト変態は、原子の突然の規則的な並び替えによって起こるのが特徴である。"],["焼き入れによって形成されるマルテンサイトは、炭素鋼の炭素量に関係なく、同じ硬さをもっている。","多くの変態は、原子が拡散することによって起こるが、マルテンサイト変態は、原子の突然の規則的な並び替えによって起こるのが特徴である。","マルテンサイトは板状組織である。","マルテンサイト変態が始まると、材料は収縮する。"],"(a) 炭素量によってマルテンサイトの硬さは異なり、炭素量が大きくなると硬さは大きくなり、約0.6%以上ではほぼ同じ硬さになる。(c) パーライトは一般に層状であり、マルテンサイトは針状組織である。(d) マルテンサイト変態が始まると、材料は膨張する。 出典: 1.2.11",["熱処理","マルテンサイト"]],["次の文は、焼き入れ及び焼き戻しについて述べたものである。正しいものを選べ。",["焼き入れの際、冷却速度の差によって材料内部に応力が残留し、その応力によって生じる割れを焼き割れという。"],["炭素鋼の焼き入れは、オーステナイト化温度から急冷して硬化させる操作であり、そのときパーライトが形成される。","焼き入れの際、冷却速度の差によって材料内部に応力が残留し、その応力によって生じる割れを焼き割れという。","高温焼き戻しは、工具などの耐摩耗性を要求される高炭素鋼に対して、焼き入れによる残留応力の除去、残留オーステナイトの分解を目的として行われる。","結晶粒が大きいものと小さいものの焼入性を比較すると、小さい方が焼き入れされやすい。"],"(a) 焼き入れすることによって、マルテンサイトが形成される。(c) 工具などの耐摩耗性を要求される高炭素鋼に対して、焼き入れによる残留応力の除去、残留オーステナイトの分解を目的として行われるのは、低温焼き戻しである。(d) 結晶粒が大きいものの方が、焼き入れされやすい。 出典: 1.2.12",["熱処理","焼き入れ及び焼き戻し"]],["次の文は、焼き入れ及び焼き戻しについて述べたものである。誤っているものを選べ。",["高温焼き戻しは、工具などの耐摩耗性を要求される高炭素鋼に対して、焼き入れによる残留応力の除去、残留オーステナイトの分解を目的として行われる。"],["炭素鋼の焼き入れは、オーステナイト化温度から急冷して硬化させる操作であり、そのときマルテンサイトが形成される。","焼き入れの際、冷却速度の差によって材料内部に応力が残留し、その応力によって生じる割れを焼き割れという。","高温焼き戻しは、工具などの耐摩耗性を要求される高炭素鋼に対して、焼き入れによる残留応力の除去、残留オーステナイトの分解を目的として行われる。","結晶粒が大きいものと小さいものの焼入性を比較すると、大きい方が焼き入れされやすい。"],"(c) 工具などの耐摩耗性を要求される高炭素鋼に対して、焼き入れによる残留応力の除去、残留オーステナイトの分解を目的として行われるのは、低温焼き戻しである。 出典: 1.2.13",["熱処理","焼き入れ及び焼き戻し"]],["鉄鋼材料の焼きならしの目的として正しいものを選べ。",["結晶粒の微細化による組織の改善"],["結晶粒の粗大化による異方性の軽減","硬化組織の形成による引張強さの改善","焼入れによって生じた残留応力の除去","結晶粒の微細化による組織の改善"],"焼きならしは、鋼を適切な温度まで加熱してオーステナイト化した後、通常は静止空気中で冷却する熱処理である。加熱・冷却によって組織を整え、結晶粒を微細化し、組織や機械的性質を均一化することが主な目的である。結晶粒が微細になると一般に強さや靭性の改善が期待できる。焼入れで生じた残留応力の除去を主目的とする処理とは異なる。したがって(d)が正しい。\n出典: 1.2.14",["熱処理","鉄鋼材料の焼きならしの目的"]],["次の文は、炭素鋼（炭素量が1%以下）の焼きならし材において、炭素量が増加した場合の機械的性質の変化について述べたものである。誤っているものを選べ。",["引張強さは減少する。"],["引張強さは減少する。","硬さは増加する。","伸びは減少する。","絞りは減少する。"],"焼きならし材では、炭素量が増加すると、軟らかいフェライトの割合が減少し、硬いパーライトの割合が増加する。パーライト量の増加に伴い、一般に引張強さと硬さは増加する。一方、塑性変形しやすいフェライトの割合が減るため、伸びや絞りは低下する。したがって「炭素量の増加により引張強さは減少する」とする(a)が誤りである。\n出典: 1.2.15",["熱処理","炭素鋼（炭素量が1%以下）の焼きならし材において、炭素量が増加した場合の機械的性質の変化"]],["次の文は、鉄鋼材料の焼きならしについて述べたものである。正しいものを選べ。",["過共析鋼ではAccm点より約60℃高温まで加熱する。"],["亜共析鋼ではAc3点より高い温度に加熱してはならない。","過共析鋼ではAccm点より約60℃高温まで加熱する。","加熱後の冷却は強制風冷により行うのがよい。","加熱後の冷却は水冷又は油冷が一般的である。"],"焼きならしでは、亜共析鋼はAc3点より、過共析鋼は通常Accm点より約30～50℃程度高い温度を目安に加熱し、十分にオーステナイト化した後、空冷する。設問では過共析鋼をAccm点より約60℃高温まで加熱するとする(b)が正答として示されている。加熱温度は鋼種や規格・処理条件により適正範囲があるため、過度の高温加熱は結晶粒粗大化などを招く。冷却は水冷・油冷ではなく、通常は空冷で行う。\n出典: 1.2.16",["熱処理","鉄鋼材料の焼きならし"]],["鉄鋼材料の焼きなましの種類としてふさわしくないものを選べ。",["低温焼きなまし"],["完全焼きなまし","拡散焼きなまし","球状化焼きなまし","低温焼きなまし"],"鉄鋼材料の代表的な焼きなましには、完全焼きなまし、拡散焼きなまし、球状化焼きなまし、応力除去焼きなましなどがある。「低温焼きなまし」は一般的な分類名としてこの設問の選択肢に含まれる代表的種類ではないため(d)が正答となる。焼きなましは目的に応じて加熱温度、保持時間、冷却速度を選び、軟化、組織の均一化、炭化物の形状調整、残留応力の低減などを行う。\n出典: 1.2.17",["熱処理","鉄鋼材料の焼きなましの種類"]],["次の文は、鉄鋼材料の完全焼きなましについて述べたものである。正しいものを選べ。",["残留応力は除去される。"],["加熱温度は亜共析鋼の場合にはA1変態点以下の温度にしなければならない。","冷却時は水中で徐冷する。","結晶粒は微細化され、パーライトは球状化される。","残留応力は除去される。"],"完全焼きなましは、鋼を変態点以上の適切な温度に加熱して組織をオーステナイト化し、その後炉中などで徐冷する処理である。軟化や組織の均一化、加工性の改善などを目的とする。徐冷は通常、炉冷などで行い、水冷ではない。亜共析鋼では一般にA3点より高い温度に加熱する。結晶粒の微細化やパーライトの球状化は、条件や処理法によって異なり、完全焼きなましの一般的な説明としては適切でない。残留応力の低減にも効果があるため(d)が正しい。\n出典: 1.2.18",["熱処理","鉄鋼材料の完全焼きなまし"]],["次の文は、鉄鋼材料の拡散焼きなましについて述べたものである。正しいものを選べ。",["1000℃〜1300℃の加熱温度が用いられる。"],["1000℃〜1300℃の加熱温度が用いられる。","PやSをデンドライトの境界に集めるための処理である。","部分的な残留応力を拡散させ、悪影響を減少させるための熱処理である。","板状のセメンタイトを球状化してフェライト中に拡散させる熱処理である。"],"拡散焼きなましは、鋼塊などに生じた成分偏析を減らし、化学成分を均一化するための熱処理である。高温（一般に約1000～1300℃程度）で長時間保持し、原子の拡散を促進する。したがって(a)が正しい。PやSなどの偏析を積極的にデンドライト境界へ集める処理ではない。残留応力の除去を主目的とする処理は応力除去焼きなまし、板状セメンタイトの球状化を目的とする処理は球状化焼きなましである。\n出典: 1.2.19",["熱処理","鉄鋼材料の拡散焼きなまし"]],["次の文は、鉄鋼材料の球状化焼きなましについて述べたものである。正しいものを選べ。",["球状化焼きなましの結果、伸びが大きくなる。"],["パーライト中の板状のセメンタイトを球状化させて引張強さを増すための熱処理である。","球状化焼きなましの結果、伸びが大きくなる。","球状化焼きなましの結果、降伏点が高くなる。"],"球状化焼きなましは、パーライト中などに存在する板状・層状のセメンタイトを球状化させる処理である。球状化によって鋼は軟らかくなり、切削加工性や冷間加工性が改善され、一般に伸びも大きくなる。引張強さや降伏点を増加させることが主目的ではない。したがって(b)が正しい。高炭素鋼や工具鋼など、焼入れ前の加工性を改善したい材料に適用される。\n出典: 1.2.20",["熱処理","鉄鋼材料の球状化焼きなまし"]],["次の文は、鉄鋼材料の応力除去焼きなましについて述べたものである。正しいものを選べ。",["一般に加熱温度が高く、保持時間が長い方が残留応力の除去効果が大きい。"],["A1変態点以下の温度に均一に加熱し、組織を改善し、残留応力を除去する。","A1変態点以上の温度に均一に加熱し、組織を改善し、残留応力を除去する。","一般に加熱温度が低く、保持時間が短い方が残留応力の除去効果が大きい。","一般に加熱温度が高く、保持時間が長い方が残留応力の除去効果が大きい。"],"応力除去焼きなましは、溶接や塑性加工、機械加工などで生じた残留応力を低減するため、A1変態点以下の温度に加熱・保持し、その後冷却する処理である。通常、組織を大きく変化させずに応力を緩和することを目的とするため、A1点以上には加熱しない。一般に加熱温度が高いほど、また保持時間が長いほど応力除去効果は大きくなるが、材料特性や寸法への影響を考慮して条件を決める。したがって(d)が正しい。\n出典: 1.2.21",["熱処理","鉄鋼材料の応力除去焼きなまし"]],["次の文は、鉄鋼材料の焼き入れ処理で鉄鋼材料が硬化する理由について述べたものである。正しいものを選べ。",["マルテンサイトと呼ばれる非常に硬い組織が形成されるためである。"],["マルテンサイトと呼ばれる非常に硬い組織が形成されるためである。","セメンタイトと呼ばれる非常に硬い組織が形成されるためである。","オーステナイトと呼ばれる非常に硬い組織が形成されるためである。","トルースタイトと呼ばれる非常に硬い組織が形成されるためである。"],"鋼をオーステナイト化温度から十分な速度で急冷すると、炭素が拡散する時間がないまま、オーステナイトがマルテンサイトへ変態する。マルテンサイトは炭素を過飽和に固溶した硬い組織であり、焼入れによる硬化の主因となる。セメンタイトは炭化物、オーステナイトは焼入れ前の高温相であり、トルースタイトは旧来の組織分類で焼戻し組織などを指す。したがって(a)が正しい。\n出典: 1.2.22",["熱処理","鉄鋼材料の焼き入れ処理で鉄鋼材料が硬化する理由"]],["次の文は、共析鋼（0.8%炭素鋼）を様々な冷却速度で焼き入れた時の現象について述べたものである。誤っているものを選べ。",["共析鋼をオーステナイト状態から水冷すると約200℃で収縮する。"],["共析鋼をオーステナイト状態から空冷するとAr1点で膨張する。","共析鋼をオーステナイト状態から油冷すると約200℃で膨張する。","共析鋼をオーステナイト状態から水冷すると約200℃で収縮する。","共析鋼をオーステナイト状態から徐冷すると約200℃での体積変化は生じない。"],"共析鋼をオーステナイト状態から冷却すると、冷却速度によって変態生成物が異なる。空冷程度ではパーライト変態が起こり、変態時に体積が増加する。油冷や水冷などでマルテンサイト変態温度域まで急冷すると、マルテンサイト変態に伴って体積が膨張する。したがって、水冷時に約200℃で収縮するとする(c)は誤りである。実際の変態温度や体積変化は鋼種・炭素量・冷却条件によって異なる。\n出典: 1.2.23",["熱処理","共析鋼（0.8%炭素鋼）を様々な冷却速度で焼き入れた時の現象"]],["次の文は、鉄鋼材料のマルテンサイト組織について述べたものである。正しいものを選べ。",["炭素がフェライト中に過飽和に固溶され、非常に硬い組織である。"],["セメンタイトが球状化した非常に硬い組織である。","炭素がフェライト中に過飽和に固溶され、非常に硬い組織である。","非常に硬いが、高いじい性を示す組織である。","針状の組織であり、脆く、硬度も低い。"],"マルテンサイトは、オーステナイトを急冷した際に炭素が拡散できないまま変態して生じる組織である。炭素が過飽和に固溶した状態となり、結晶格子がひずむため、非常に硬くなる。一般に針状または板状の形態を示し、硬い反面、焼入れままでは靭性が低く、脆い傾向がある。したがって(b)が正しい。セメンタイトの球状化組織とは異なる。\n出典: 1.2.24",["熱処理","鉄鋼材料のマルテンサイト組織"]],["次の文は、鋼の低温焼き戻しについて述べたものである。誤っているものを選べ。",["低温焼き戻しは靭性が要求される構造用鋼に適用される。"],["低温焼き戻しは200℃付近の低温で行われることが多い。","低温焼き戻しの目的は、残留応力の除去及び経年寸法変化の防止である。","低温焼き戻しは工具鋼などの硬さや耐摩耗性が要求されるものに適用される。","低温焼き戻しは靭性が要求される構造用鋼に適用される。"],"低温焼き戻しは、焼入れ後の鋼を一般に約150～200℃程度で再加熱する処理である。焼入れによる残留応力を低減し、経年寸法変化を抑えながら、硬さや耐摩耗性を比較的高く保つことを目的とする。工具鋼や耐摩耗性が必要な高炭素鋼などに適用される。一方、靭性を重視する構造用鋼では、通常はより高い温度で焼き戻して硬さを適度に下げる。したがって(d)が誤りである。\n出典: 1.2.25",["熱処理","鋼の低温焼き戻し"]],["次の文は、鋼の焼き戻しについて述べたものである。正しいものを選べ。",["トルースタイトやソルバイトは焼き戻し組織である。"],["トルースタイトやソルバイトは焼き戻し組織である。","高温焼き戻しは通常A1変態点以上の温度に再加熱される。","炭素鋼を焼き戻しすると、引張強さ及び衝撃値は減少する。","900℃〜1000℃で行われる焼き戻しは完全焼き戻しと呼ばれる。"],"焼き戻しは、焼入れによって硬化した鋼をA1変態点以下の温度に再加熱し、保持後に冷却する処理である。硬さや強さを調整し、残留応力を低減して靭性を改善する。焼き戻し後に生じる組織は、温度や条件によって異なるが、旧来の分類ではトルースタイトやソルバイトなどと呼ばれる。高温焼き戻しでも通常A1点以上には加熱せず、900～1000℃は焼き戻し温度ではない。炭素鋼の焼き戻しでは、一般に硬さ・引張強さが低下し、靭性は改善する。したがって(a)が正しい。\n出典: 1.2.26",["熱処理","鋼の焼き戻し"]],["次の文は、鋼の焼き戻しぜい性について述べたものである。誤っているものを選べ。",["焼き戻しによるぜい化を防止するためには、P及びSbなどを添加するとよい。"],["構造用合金鋼で450℃〜600℃に焼き戻した後に徐冷すると、衝撃値は低下しもろくなる。","550℃付近を境にして起こるのぜい化現象は第2次焼き戻しぜい性と呼ばれる。","焼き戻しによるぜい化を防止するためには、P及びSbなどを添加するとよい。","焼き戻しによるぜい化は、焼き戻し温度から急冷することで防止できる。"],"焼き戻しぜい性は、特定の温度域で焼き戻した後の徐冷などによって、鋼の衝撃値が低下し、脆くなる現象である。特に合金鋼では約450～600℃付近で生じる第2次焼き戻しぜい性が知られている。P、Sb、Sn、Asなどの不純物元素が粒界に偏析することが関係するため、これらを添加すれば防止できるという(c)は誤りである。対策として不純物低減や、焼き戻し温度域を速やかに通過する冷却などが用いられる。\n出典: 1.2.27",["熱処理","鋼の焼き戻しぜい性"]],["次の文は、オーステナイト系ステンレス鋼の熱処理について述べたものである。誤っているものを選べ。",["結晶粒界付近のCr量が減少し、耐食性が向上した状態は鋭敏化されたといわれる。"],["粒界腐食は固溶化熱処理を行うことによって防止できる。","650℃付近に加熱するとCr炭化物が結晶粒界に析出する。","結晶粒界付近のCr量が減少し、耐食性が向上した状態は鋭敏化されたといわれる。","安定化ステンレス鋼では、Ti又はNbを添加してCr炭化物の析出を防止している。"],"オーステナイト系ステンレス鋼を約500～800℃の温度域に一定時間保持すると、結晶粒界にクロム炭化物が析出し、その周辺のクロム濃度が低下する。この状態を鋭敏化といい、粒界腐食を起こしやすくなる。したがって「クロム量が減少し、耐食性が向上した状態」とする(c)は誤りで、実際には粒界近傍の耐食性が低下する。固溶化熱処理は炭化物を固溶させた後に急冷し、鋭敏化を抑える。安定化鋼ではTiやNbを添加し、Cr炭化物の生成を抑制する。\n出典: 1.2.28",["熱処理","オーステナイト系ステンレス鋼の熱処理"]],["次の文は、熱処理の一般事項について述べたものである。誤っているものを選べ。",["熱処理によって組織を調整することはできるが、機械的性質を変えることはできない。"],["鉄鋼材料では熱処理によってその性質を広く変化させることができる。","A金属とB金属の合金の平衡状態図の場合、B金属がある濃度（横軸）である温度（縦軸）のときの合金の「状態」が分かるため、熱処理をする際にも利用できる。","熱処理によって組織を調整することはできるが、機械的性質を変えることはできない。","熱処理のときに、材料の内外部分で、冷却速度の差による熱応力が発生し、これらが組み合わされて、内部に応力が残留することがあるが、これを残留応力という。"],"機械的性質を改善することが、熱処理の一つの大きな目的にあげられる。 出典: 1.2.29",["熱処理","熱処理の一般事項"]],["次の文は、鉄鋼材料の組織について述べたものである。誤っているものを選べ。",["オーステナイトは面心立方晶で硬く、脆く、強磁性体である。"],["フェライトは純鉄に近いため軟らかく、かつ粘く、強磁性体である。","オーステナイトは面心立方晶で硬く、脆く、強磁性体である。","パーライトとは、オーステナイトの冷却に際し、共析変態で生じたフェライトとセメンタイトの層状組織である。","セメンタイト(Fe3C)は、結晶構造が複雑で、硬くて脆い。"],"オーステナイトは面心立方晶で軟らかく、粘く、常磁性体である。 出典: 1.2.30",["金属の特性・組織","鉄鋼材料の組織"]],["次の文は、鉄鋼材料を熱処理した際に生じる組織について述べたものである。誤っているものを選べ。",["残留オーステナイトとは、共析変態で生じる組織の一つをいう。"],["トルースタイトとは、マルテンサイトを焼き戻したときに生じる組織で、光学顕微鏡で識別できないほど微細なフェライトと炭化物からなる組織をいう。","残留オーステナイトとは、共析変態で生じる組織の一つをいう。","ソルバイトとは、マルテンサイトをやや高い温度に焼き戻して粒状に析出成長した炭化物とフェライトの混合組織をいう。","ベイナイトとは、オーステナイトの冷却変態生成物の一つで、パーライト生成温度とマルテンサイト生成温度（Ms点）との間の温度範囲で生じたものをいう。"],"残留オーステナイトとは、焼き入れされた鉄鋼の中で、オーステナイトの一部が未変態のまま残ったものをいう。共析変態ではフェライトとセメンタイトの層状組織であるパーライトができる。 出典: 1.2.31",["熱処理","鉄鋼材料を熱処理した際に生じる組織"]],["次の文は、鉄鋼材料の組織の名称について述べたものである。誤っているものを選べ。",["セメンタイトとは、鉄の固溶体の一つで、2.06%以上の炭素を含有している。"],["フェライトとは、α鉄固溶体及びδ鉄固溶体につけた組織上の名称である。","オーステナイトとは、γ鉄の固溶体につけた組織上の名称である。","炭化物とは、炭素と一つ又はそれ以上の金属元素との化合物をいう。","セメンタイトとは、鉄の固溶体の一つで、2.06%以上の炭素を含有している。"],"セメンタイトとは、鉄と炭素の化合物で、化学式を近似的にFe3Cで示される炭化物をいう。 出典: 1.2.32",["金属の特性・組織","鉄鋼材料の組織の名称"]],["次の文は、鉄鋼材料を熱処理した際に生じる組織変化について述べたものである。誤っているものを選べ。",["析出とは、冷却の過程で、一つの固溶体から二つ以上の固相が混合した組織への変態、又はその変態で生じた組織をいう。"],["析出とは、冷却の過程で、一つの固溶体から二つ以上の固相が混合した組織への変態、又はその変態で生じた組織をいう。","偏析とは、合金元素や不純物が不均一に偏在している現象、又はその状態をいう。","再結晶とは、冷間加工などで塑性ひずみを受けた結晶が加熱されるとき、ひずみが残っている元の結晶粒から内部ひずみのない新しい結晶の核が発生し、その数を増すとともに、各々の核は次第に成長して、元の結晶粒と置き換わっていく現象をいう。","回復とは、粒間の塑性変形による影響が焼きなましによって除去されるときの第一段階で、再結晶に先立って起こる現象をいう。"],"冷却の過程で、一つの固溶体から二つ以上の固相が混合した組織への変態、又はその変態で生じた組織を共析という。析出とは、固溶体から異相の結晶が分離成長する現象をいう。 出典: 1.2.33",["熱処理","鉄鋼材料を熱処理した際に生じる組織変化"]],["次の文は、鉄鋼材料の焼き戻しの目的について述べたものである。正しいものを選べ。",["硬化した組織を、変態又は析出を進行させて安定した組織に近づけ、所要の性質及び状態を得ることである。"],["前加工の影響を除去し、結晶粒を微細化して、機械的性質を改善することなどである。","一般に硬化させることである。","残留応力の除去、硬さの低下、被削性の向上、冷間加工性の改善、結晶組織の調整、所要の機械的・物理的又はその他の物性を得ることなどである。","硬化した組織を、変態又は析出を進行させて安定した組織に近づけ、所要の性質及び状態を得ることである。"],"(a)は焼きならし、(b)は焼き入れ、(c)は焼きなましの目的である。 出典: 1.2.34",["熱処理","鉄鋼材料の焼き戻しの目的"]],["次の文は、アルミニウムの熱処理について述べたものである。誤っているものを選べ。",["冷間加工によって変化したアルミニウム合金の諸性質（機械的、物理的及び化学的性質）を再結晶温度以上の適切な温度に加熱し、加工前の状態に戻す操作を焼き入れという。"],["時間の経過とともにミクロ組織や各種性質に変化が生じる現象を時効という。","常温における時効を常温時効（自然時効ともいう）といい、常温よりも少し高い温度（120〜200℃）のときを人工時効という。","冷間加工によって変化したアルミニウム合金の諸性質（機械的、物理的及び化学的性質）を再結晶温度以上の適切な温度に加熱し、加工前の状態に戻す操作を焼き入れという。","工業用純アルミニウム及びAl-Mg系合金は時効硬化を起こさないため、非熱処理合金という。"],"(c)は焼きなましのことである。 出典: 1.2.35",["熱処理","アルミニウムの熱処理"]],["次の文は、鋼板の製造について述べたものである。正しいものを選べ。",["鋼板の製造には、連続鋳造が一般に用いられている。"],["鋼板の内部の性質に影響を与える工程として製鏡がある。","銑鉄や鉄くずを溶解精錬するために、溶鉱炉や熱処理炉を用いる。","鋼板の製造には、連続鋳造が一般に用いられている。","鋳型に溶解した鋼を注入して鋼塊を造る工程は、最近はない。"],"現在の鋼板製造では、溶鋼を連続的に凝固させてスラブなどの鋼片を製造する連続鋳造法が一般的に用いられているため(c)が正しい。溶鋼の精錬には転炉や電気炉などを用い、高炉は主に銑鉄を製造する設備であり、熱処理炉とは役割が異なる。連続鋳造法が普及した現在でも、造塊法が全く存在しないわけではない。製鋼工程では成分調整や介在物・ガスの管理などが鋼材品質に影響する。\n出典: 1.3.1",["鋼管・鋼板","鋼板の製造"]],["次の文は、連続鋳造法が造塊法に比べて優れている点を述べたものである。誤っているものを選べ。",["鋼片寸法の急な変更の要求にも容易に対応できる。"],["鋼片寸法の急な変更の要求にも容易に対応できる。","鋼片の品質が良い。","生産性に優れている。","鋼片の歩止まりが良い。"],"連続鋳造法は、溶鋼を連続的に鋳型へ注入して凝固させる方法であり、造塊法に比べて工程の連続化が可能で、生産性や歩留まりに優れ、品質の安定化にも利点がある。一方、鋳造設備の断面寸法や操業条件に制約があるため、鋼片寸法を急に変更する要求には容易に対応できない。したがって(a)が誤りである。\n出典: 1.3.2",["鋳造・鍛造","次の文は、連続鋳造法が造塊法に比べて優れている点を述べたものである。誤っているも"]],["次の文は、厚鋼板について述べたものである。正しいものを選べ。",["強靭化、溶接性の改善を目的として、圧延中の温度や、圧延後の冷却速度をコントロールする熱加工制御鋼（TMCP鋼ともいう）が製造されている。"],["鋼片を加熱炉で650℃〜850℃に加熱し、圧延機で圧延し製造する。","強靭化、溶接性の改善を目的として、圧延中の温度や、圧延後の冷却速度をコントロールする熱加工制御鋼（TMCP鋼ともいう）が製造されている。","強さ、靭性、組織などの品質特性を改善するため、オフラインで焼き入れ、焼き戻しあるいは焼きならし等の熱処理を必ず行う。","熱処理を行うことで、組織の微細化及び内部応力の除去が可能であるが、炭化物の析出促進をはかるために浸炭処理を追加工程として別に行う。"],"TMCP鋼（熱加工制御鋼）は、圧延中の温度・加工量と圧延後の冷却速度などを制御して、結晶粒の微細化や組織制御を行う鋼材である。これにより高い強度と靭性、良好な溶接性を両立させることを目指す。したがって(b)が正しい。厚鋼板は一般に鋼片を高温に加熱して圧延する。すべての厚鋼板で圧延後に必ず別工程の熱処理を行うわけではなく、TMCPのように圧延・冷却工程自体で特性を得る方法もある。浸炭処理は鋼板全体の製造に通常追加する工程ではない。\n出典: 1.3.3",["鋼管・鋼板","厚鋼板"]],["次の文は、鋼板のクラウン又はプレートクラウンについて述べたものである。正しいものを選べ。",["鋼板のエッジの厚さと中央部の厚さの差をプレートクラウンという。"],["鋼片を圧延機で熱延製品に圧延するとき、圧延機のロールがたわむことによって、鋼板のエッジが中央部より厚くなるが、これをクラウンという。","連続鋳造法により製造された鋼板ではプレートクラウンはゼロである。","鋼板のエッジの厚さと中央部の厚さの差をプレートクラウンという。","熱延製品ではクラウンが大きいものが要求される。"],"プレートクラウンとは、鋼板の幅方向における中央部とエッジ部の板厚差をいう。圧延時にはロールのたわみや熱膨張、摩耗などにより板厚分布が生じる。通常、鋼板中央部がエッジ部より厚くなる形状をクラウンと呼ぶことが多いが、設問ではエッジ厚さと中央厚さの差をプレートクラウンと定義している。したがって(c)が正しい。クラウンは圧延条件やロール形状で制御され、一般に大きければよいというものではない。\n出典: 1.3.4",["鋼管・鋼板","鋼板のクラウン又はプレートクラウン"]],["次の文は、一般構造用圧延鋼材（SS材）、溶接構造用圧延鋼材（SM材）及び建築構造用圧延鋼材（SN材）について述べたものである。正しいものを選べ。",["SN材のB材やC材では、降伏点又は耐力の上限が規定されている。"],["SS540以外のSS材では化学成分として炭素（C）、りん（P）及びいおう（S）の上限値が規定されている。","SM490Bに要求されている引張強さは490N/mm2未満である。","SN材はSS材やSM材に比べ厚さの上限許容差が厳格である。","SN材のB材やC材では、降伏点又は耐力の上限が規定されている。"],"SS材は一般構造用圧延鋼材、SM材は溶接構造用圧延鋼材、SN材は建築構造用圧延鋼材であり、それぞれ用途に応じた規格要求が定められている。SN材のB材・C材では、降伏点または耐力の上限が規定され、過度に高い降伏強さによる塑性変形能力の不足を避ける設計上の配慮がなされている。したがって(d)が正しい。SM490Bの引張強さは490N/mm²未満ではなく規格で定める範囲にあり、SS材・SM材・SN材の成分や板厚許容差の規定は鋼種・板厚区分ごとに確認する必要がある。\n出典: 1.3.5",["溶接","一般構造用圧延鋼材（SS材）、溶接構造用圧延鋼材（SM材）及び建築構造用圧延鋼材（SN材）"]],["次の文は、鋼板に発生するきず（内部きず及び表面きず）について述べたものである。正しいものを選べ。",["ロールきずは表面きずの一種であり、ロールのきずが転写されたものである。"],["ロールきずは表面きずの一種であり、ロールのきずが転写されたものである。","内部きずにはラミネーション、非金属介在物、スラグ巻込み等がある。","内部きずには偏析きず、水素きず、かみこみ等がある。","表面きずにはスケールきず、アンダカット、ロールきず等がある。"],"ロールきずは、圧延ロール表面の傷や異物の付着・圧痕が鋼板表面へ転写された表面きずである。内部きずと表面きずは、発生位置と製造工程に基づいて区別する。ラミネーションや非金属介在物などは内部に存在することがある一方、スケールきずやロールきずは表面に現れる。\n出典: 1.3.6",["鋼管・鋼板","鋼板に発生するきず（内部きず及び表面きず）"]],["次の文は、鋼板に発生するきずについて述べたものである。正しいものを選べ。",["へげは表面が部分的にラップ又は剥離したもので、部分的に根を持った状態で折れ重なったものをいう。"],["ラミネーションは微細すぎず厚板中心部でステップ状に発生する。介在物、濃厚偏析部が起点となって発生する。主に厚物材で発生する。","かみこみはスケール（酸化鉄）が圧着したもので、島状に出たり、局部的にかみ込み状に出たりする。","へげは表面が部分的にラップ又は剥離したもので、部分的に根を持った状態で折れ重なったものをいう。","水素きずは非金属介在物、気泡又は不純物などが圧延方向に沿って平行に伸ばされ、層状になったものであり、板が二枚にはがれたものは二枚板という。"],"へげは、鋼材表面の一部が剥離・折れ重なり、母材と部分的につながった状態の表面きずである。ラミネーションは介在物や偏析を起点に圧延方向へ広がる層状の内部不連続、水素きずは水素の集積による割れであり、スケールの圧着はスケールきず・かみこみとして区別される。\n出典: 1.3.7",["鋼管・鋼板","鋼板に発生するきず"]],["次の文は、溶接鋼管の素材として主に使用される鋼板の種類について述べたものである。正しいものを選べ。",["UOE鋼管には厚鋼板が主に使用される。"],["スパイラル鋼管には厚鋼板が主に使用される。","電気抵抗溶接鋼管（電縫鋼管）には厚鋼板が主に使用される。","UOE鋼管には冷延鋼帯（コイル）が主に使用される。","UOE鋼管には厚鋼板が主に使用される。"],"UOE鋼管は厚鋼板をU字、O字に成形し、継目を溶接した後に拡管する製法である。スパイラル鋼管や電縫鋼管では、主にコイル状の帯鋼を連続的に成形して用いる。素材形状と製管方式を対応させて覚える。\n出典: 1.3.8",["鋼管・鋼板","溶接鋼管の素材として主に使用される鋼板の種類"]],["次の文は、溶接鋼管の製造で、量的に最も多く用いられる溶接法について述べたものである。正しいものを選べ。",["電気抵抗溶接鋼管（電縫鋼管）には高周波電気抵抗溶接が主に使用される。"],["電気抵抗溶接鋼管（電縫鋼管）には高周波電気抵抗溶接が主に使用される。","電気抵抗溶接鋼管（電縫鋼管）にはサブマージアーク溶接が主に使用される。","UOE鋼管にはマグ溶接が主に使用される。","スパイラル鋼管には被覆アーク溶接が主に使用される。"],"電縫鋼管は帯鋼の両端を高周波電流などで加熱し、加圧して接合する電気抵抗溶接法で製造される。サブマージアーク溶接は厚鋼板を用いるUOE鋼管やスパイラル鋼管などで用いられる。溶接法は鋼管の成形方式と組み合わせて整理する。\n出典: 1.3.9",["鋼管・鋼板","溶接鋼管の製造で、量的に最も多く用いられる溶接法"]],["次の文は、鋼管に発生する主ならきずについて述べたものである。正しいものを選べ。",["UOE鋼管に発生する主ならきずは、溶接割れ、スラグ巻込み、ブローホール及びアンダカットである。"],["電気抵抗溶接鋼管に発生する主ならきずは、未溶着、ペネトレータ、フッククラック及びスラグ巻込みである。","UOE鋼管に発生する主ならきずは、溶接割れ、スラグ巻込み、ブローホール及びアンダカットである。","スパイラル鋼管に発生する主ならきずは、溶接割れ、フッククラック、ブローホール及びアンダカットである。","継目無し鋼管には溶接部がないため、内部きずは発生しない。"],"UOE鋼管は厚鋼板を成形して長手方向の継目を溶接するため、溶接部に割れ、スラグ巻込み、ブローホール、アンダカットなどの溶接欠陥が生じる可能性がある。継目なし鋼管には溶接継目がないが、製管・圧延工程に由来する内外面きずや介在物などの欠陥は発生し得る。\n出典: 1.3.10",["鋼管・鋼板","鋼管に発生する主ならきず"]],["次の文は、鋼管に発生する主ならきずについて述べたものである。正しいものを選べ。",["溶接割れはUOE鋼管に発生する内部きずで、溶融金属中の成分の影響（C、Si、Mn、Cu、Niなど）や、溶接条件の不適が原因で発生する。"],["線へげは電気抵抗溶接鋼管に発生する表面きずで、原因は加熱の過大又は溶接速度の過少である。","溶接割れはUOE鋼管に発生する内部きずで、溶融金属中の成分の影響（C、Si、Mn、Cu、Niなど）や、溶接条件の不適が原因で発生する。","スラグ巻込みはUOE鋼管に発生する表面きずで、溶接条件（速度、電流、電圧など）及び溶材のフラックスの不適が原因で発生する。","アンダカットはスパイラル鋼管に発生する表面きずで、開口部の清浄不良（スラグの残留）又は溶接材料の不適が原因で発生する。"],"溶接割れは溶接金属や熱影響部に生じる割れで、化学成分、凝固・冷却時の応力、溶接条件などが関係する。UOE鋼管の溶接部では、溶接材料や施工条件の不適切さが割れの原因となり得る。スラグ巻込みやアンダカットは割れとは異なる形態の溶接欠陥である。\n出典: 1.3.11",["鋼管・鋼板","鋼管に発生する主ならきず"]],["次の文は、大形鍛鋼品を成形するまでの各段階を示したものである。原料の溶解から鍛鋼品の成形までについて、正しい順番に並べたものを選べ。",["(1)-(6)-(2)-(4)-(5)-(3)-(7)"],["(1)-(2)-(3)-(6)-(4)-(5)-(7)","(1)-(3)-(2)-(4)-(6)-(5)-(7)","(1)-(6)-(2)-(4)-(5)-(3)-(7)"],"大形鍛鋼品は、溶解・精錬した鋼を鋳型に鋳込み鋼塊とし、加熱後に鍛錬して所定形状へ成形する。その後、必要に応じて熱処理、検査、機械加工を行う。工程順序では、鋼塊の製造、加熱、鍛錬、熱処理、仕上げの前後関係を押さえる。\n出典: 1.3.12",["鋳造・鍛造","次の文は、大形鍛鋼品を成形するまでの各段階を示したものである。原料の溶解から鍛鋼品の成形まで"]],["次の文は、鍛鋼品の鍛錬後の熱処理について述べたものである。正しいものを選べ。",["熱処理の主な目的は、鍛鋼品に所要の機械的性質を与えることである。"],["鍛錬作業を経て立ち上がった鍛造品は、鍛造余肉を削り取り、粗削りし、機械仕上削りをした後、熱処理を行う。","一般に、鍛造品の熱処理は鍛錬作業の直後に行い、被削性を回復させた後、鍛造余肉削り、粗削り、機械仕上削り等を行う。","鍛造品の熱処理としては、焼きならしの他、1250℃前後から急冷する焼き入れやその後の焼き戻し等がある。","熱処理の主な目的は、鍛鋼品に所要の機械的性質を与えることである。"],"鍛鋼品の熱処理は、鍛錬で生じた組織や機械的性質を調整し、要求される強さ・靭性などを得ることが主目的である。焼ならし、焼なまし、焼入れ・焼戻しなどは鋼種や用途に応じて選ぶ。熱処理の実施時期は工程設計によって異なり、常に鍛錬直後とは限らない。\n出典: 1.3.13",["熱処理","鍛鋼品の鍛錬後の熱処理"]],["次の文は、鍛鋼品の特徴について述べたものである。誤っているものを選べ。",["機械構造用部品として、曲げ、ねじれ、引張、圧縮等の静的応力が外面に作用する場合に使われることが一般的である。"],["高速回転軸等の用に、軸中心部に最大応力がかかる場合に使用される。","機械構造用部品として、曲げ、ねじれ、引張、圧縮等の静的応力が外面に作用する場合に使われることが一般的である。","圧力容器用材料としては、高温用、低温用、防食用などとして使われる。","重量数がkgから100トンを超えるものまで、広範囲の製造が可能である。"],"鍛鋼品は鋼塊を鍛錬して製造するため、内部の組織を改善し、強度や信頼性が要求される大型軸、圧力容器部品などに用いられる。荷重が表面だけに作用する用途に限定されず、断面内部を含む高い強度が必要な部品にも使用される。\n出典: 1.3.14",["鋳造・鍛造","鍛鋼品の特徴"]],["次の文は、鍛鋼品の鍛錬による効果について述べたものである。誤っているものを選べ。",["鍛造前後の寸法比（鍛錬成形比）が大きいほど延性が増すため、通常、主体部では10以上を必要とする。"],["加熱と加工によって元素の拡散を図り、偏析を軽減させる。","加工で変形した結晶粒は冷却中に再結晶して微細化する。","偏析と介在物はメタルフローの方向に伸び、その方向の延性を向上させる。","鍛造前後の寸法比（鍛錬成形比）が大きいほど延性が増すため、通常、主体部では10以上を必要とする。"],"鍛錬では圧縮加工によって鋳造組織を変形させ、鋳造時の空隙を圧着し、偏析や介在物を鍛流線に沿って分布させる。加工・加熱条件によって結晶粒の微細化や組織改善も期待できる。ただし、介在物が伸びる方向は機械的性質の異方性につながるため、すべての方向の延性が向上するわけではない。\n出典: 1.3.15",["鋳造・鍛造","鍛鋼品の鍛錬による効果"]],["ある鍛造品で鍛造前の長さが1.6mであったものが、鍛造によって4.8mになった。鍛錬成形比として正しいものを選べ。",["3.0"],["3.0","0.3","2.0","0.5"],"鍛錬成形比は、鍛造前後の代表寸法の比で評価する。長さが1.6 mから4.8 mになった場合、4.8÷1.6＝3.0である。単位は比の計算で相殺されるため、答えは無次元の3.0となる。\n出典: 1.3.16",["鋳造・鍛造","ある鍛造品で鍛造前の長さが1.6mであったものが、鍛造によって4.8mになった。鍛錬成形比"]],["次の文は、鍛銅品について述べたものである。正しいものを選べ。",["脱酸によって出る酸化物のうちMnO、SiO2、Al2O3はそれらとFeOとの複合体などは非金属介在物として銅塊中に残ることがある。"],["鍛銅品の素材である銅塊の多くは、高炉で造られた溶銅を転炉で精錬して溶銅とし、それを鋳型に鋳込んで造られる。","鍛銅品の素材である銅塊は、十分に脱酸し溶銅リムド銅を鋳型に鋳込んで造られる。","脱酸によって出る酸化物のうちMnO、SiO2、Al2O3はそれらとFeOとの複合体などは非金属介在物として銅塊中に残ることがある。","非金属介在物のうち肉眼視できるものを砂かみと呼び、更に大形のものを砂きずと呼ぶ。"],"溶鋼の脱酸では、酸素と反応したMn、Si、Alなどが酸化物を形成する。これらの酸化物は浮上・除去されるものもあるが、一部は非金属介在物として鋼塊中に残留する。介在物は鍛鋼品の品質や疲労強度に影響するため、精錬・鋳造段階での低減が重要である。\n出典: 1.3.17",["非鉄金属","鍛銅品"]],["次の語群は、鍛銅品に発生する代表的なきずの組合せを示したものである。正しいものを選べ。",["ざくきず、非金属介在物、砂きず、偏析きず、白点"],["引け巣、非金属介在物、山へげ、中心偏析、白点","ざくきず、スラグ巻込み、砂きず、偏析きず、ピット","ざくきず、非金属介在物、砂きず、偏析きず、白点","ざく巣、非金属介在物、ロールきず、偏析きず、ピット"],"鍛鋼品に代表的なきずには、鋼塊の凝固・鍛錬に由来するざくきず、非金属介在物、砂きず、偏析きず、水素に起因する白点などがある。きずの名称は発生原因や形態と結び付けて覚えると、鋳造品や圧延鋼材のきずとの混同を防げる。\n出典: 1.3.18",["非鉄金属","鍛銅品に発生する代表的なきずの組合せ"]],["次の文は、鉄鋼材料の鋳造品について述べたものである。正しいものを選べ。",["鋳造品の種類は鋳鋼品と鋳鉄品に大別される。"],["鋳造品は、金属の溶湯を砂型又は木型に注入し凝固させて造る。","鋳造品の種類は鋳鋼品と鋳鉄品に大別される。","炭素含有量が0.2%以下のものを鋳鋼という。","酸素含有量が2.0%以下のものを鋳鋼という。"],"鉄鋼の鋳造品は、溶鋼を鋳型に注入して凝固させたもので、鋳鋼品と鋳鉄品に大別される。鋳鋼は鋼の組成を持つ鋳物、鋳鉄は一般に炭素量が高い鉄合金の鋳物である。両者は炭素量や組織、鋳造性、機械的性質が異なる。\n出典: 1.3.19",["鋳造・鍛造","鉄鋼材料の鋳造品"]],["次の文は、鍛鋼品と比べた場合の鋳鋼品の長所について述べたものである。誤っているものを選べ。",["信頼性の高い品質が容易にかつ確実にと得られる。"],["素材の段階で製品形状に近いものを造ることができるため、機械加工工程を減少又は省略できる。","溶湯の歩止まりを向上できる。","比較的複雑な形状ものを製造できる。","信頼性の高い品質が容易にかつ確実にと得られる。"],"鋳鋼品は溶湯を鋳型に流し込むため、鍛鋼品では製作しにくい複雑形状や大型形状を比較的容易に作れる。形状を完成品に近づければ機械加工量を減らせる。一方、凝固欠陥や偏析が生じる可能性があり、鍛鋼品と比べて品質の均一性・信頼性を確保するには管理と検査が重要となる。\n出典: 1.3.20",["鋳造・鍛造","鍛鋼品と比べた場合の鋳鋼品の長所"]],["次の文は、鋳鋼と比べた場合の鋳鉄の長所について述べたものである。正しいものを選べ。",["安価である。"],["強度が高い。","じん性が高い。","融点が高く鋳造性に優れている。","安価である。"],"鋳鉄は鋳鋼に比べて融点が低く、溶湯の流動性や鋳造性に優れ、複雑形状を比較的安価に製造しやすい。一般に鋳鉄は黒鉛やセメンタイトを含む組織となり、鋳鋼よりも引張強さ・靭性が低い場合が多いが、圧縮強さや振動減衰性などに優れる種類もある。\n出典: 1.3.21",["鋳造・鍛造","鋳鋼と比べた場合の鋳鉄の長所"]],["次の文は、鋳造品について述べたものである。正しいものを選べ。",["押し湯は凝固部の収縮による製品への影響を防止するために設けられるが、その大きさ、位置、形状などは押し湯が最後に凝固するように設計される。"],["鋳造品では、溶湯の凝固の際、数十%も収縮する。","鋳造品では、溶湯の凝固の際、ほとんど収縮しない。","凝固部の収縮による製品への影響を防止するため冷やし金がよく用いられる。","押し湯は凝固部の収縮による製品への影響を防止するために設けられるが、その大きさ、位置、形状などは押し湯が最後に凝固するように設計される。"],"金属は液体から固体へ凝固する際、一般に体積が収縮する。凝固収縮による空洞を製品内部に残さないよう、押し湯を設けて凝固中の鋳物へ溶湯を補給する。押し湯は製品本体より後に凝固するよう、位置・形状・大きさを設計する。\n出典: 1.3.22",["鋳造・鍛造","鋳造品"]],["次の文は、鋳物のきずについて述べたものである。正しいものを選べ。",["溶湯が凝固する時の収縮によって生じやすきに、引け巣とザク巣がある。"],["溶湯が凝固する時の収縮によって生じやすきに、引け巣とザク巣がある。","ザク巣は最終凝固部に溶湯の補給が十分行われず、金属の収縮量に相当した空洞部を生じたものである。","引け巣は最終凝固部で凝固範囲の広い金属に生じ、厚肉部、冷却速度の遅れた場所に限って現れる。","鋳物の外表面に現れた割れは鋳物の強さに影響を及ぼすが、内部にある割れは鋳物の強さに影響を及ぼさない。"],"凝固収縮によって溶湯の補給が不足すると、鋳物内部に引け巣やざく巣が生じる。引け巣は比較的まとまった空洞、ざく巣は最終凝固部などに生じる微細・分散した収縮空洞として現れることがある。内部欠陥も有効断面積を減らし応力集中を生じるため、強度に影響する。\n出典: 1.3.23",["鋳造・鍛造","鋳物のきず"]],["次の文は、銅管の製造方法について述べたものである。正しいものを選べ。",["銅管の製造方法は、継目なし鋼管製造法及び溶接鋼管製造法に大別される。"],["銅管の製造方法は、継目なし鋼管製造法及び溶接鋼管製造法に大別される。","継目なし鋼管製造法に使用される素材は帯鋼が代表的である。","電縫鋼管製造法に使用される素材は鋼片が代表的である。","押出加工によって複雑な断面形状の銅管が容易に製造可能になった。"],"銅管の製造方法は、素材に穴をあけて管を作る継目なし管の製法と、板・帯材を管状に成形して継目を接合する溶接管の製法に大別される。設問の「鋼管」は文脈上「銅管」と表記が混在している可能性があるため、素材金属と製造法の組合せを原資料でも確認する。\n出典: 1.3.24",["非鉄金属","銅管の製造方法"]],["次の文は、継目無し銅管の製造方法について述べたものである。正しいものを選べ。",["素材である銅片は加熱炉によって所定の温度に均熱処理される。"],["素材である帯鋼は電気抵抗溶接によって接合される。","素材である銅片は加熱炉によって所定の温度に均熱処理される。","製造方法にサブマージアーク溶接方式がある。","製造方法に高周波電縫溶接方式がある。"],"継目なし管の製造では、中実のビレットを加熱し、せん孔機などで中心に穴を開けて中空素管を作る。素材は所定温度まで加熱・均熱して変形抵抗を下げ、均一な加工を可能にする。帯鋼を溶接接合する工程は溶接管の製法である。\n出典: 1.3.25",["非鉄金属","継目無し銅管の製造方法"]],["次の文は、電縫鋼管の製造方法について述べたものである。誤っているものを選べ。",["製造方法にサブマージアーク溶接方式がある。"],["素材である帯鋼は成形機で管状に成形される。","帯鋼エッジ突き合せ部は電気抵抗溶接によって接合される。","製造方法にサブマージアーク溶接方式がある。","製造方法に高周波電縫溶接方式がある。"],"電縫鋼管は帯鋼をロール成形機で円筒状に曲げ、両端の突合せ部を電気抵抗溶接で接合する。高周波電流による加熱と加圧で継目を形成するため、サブマージアーク溶接を用いる製法とは区別される。\n出典: 1.3.26",["鋼管・鋼板","電縫鋼管の製造方法"]],["次の文は、電縫鋼管の製造方法について述べたものである。正しいものを選べ。",["素材である帯鋼は電気抵抗溶接によって接合される。"],["素材である帯鋼は電気抵抗溶接によって接合される。","素材である銅片は加熱炉によって所定の温度に均熱処理される。","製造方法にプレスせん孔方式がある。","製造方法にマンネスマンせん孔方式がある。"],"継目なし鋼管は中実鋼片を加熱し、マンネスマンせん孔やプレスせん孔などで中空素管を作ってから、圧延・伸管して所定寸法にする。帯鋼の端部を抵抗溶接で接合する工程は電縫鋼管の製造に該当する。\n出典: 1.3.27",["鋼管・鋼板","電縫鋼管の製造方法"]],["次の文は、継目無し銅管の製造方法について述べたものである。誤っているものを選べ。",["素材である帯鋼は電気抵抗溶接方式によって接合される。"],["製造方法にマンネスマンせん孔方式がある。","製造方法にプレスせん孔方式がある。","素材である銅片は加熱炉によって所定の温度に均熱処理される。","素材である帯鋼は電気抵抗溶接方式によって接合される。"],"継目なし鋼管は中実の鋼片をせん孔して管状にするため、帯鋼の突合せ部を電気抵抗溶接で接合する工程はない。マンネスマンせん孔方式やプレスせん孔方式が代表的な製管法であり、その後に圧延・伸管を行う。\n出典: 1.3.28",["非鉄金属","継目無し銅管の製造方法"]],["次の文は、継目なし銅管の品質上の特徴について述べたものである。正しいものを選べ。",["機械的品質は溶接部がないためほぼ均一である。"],["溶接部は溶接金属、熱影響部及び母材部で構成されるが、それぞれの機械的品質及び寸法精度は均一である。","素材は帯鋼を使用するため、一般的に肌は滑らかで寸法精度は優れている。","マンネスマンせん孔方式及びプレスせん孔方式による製管法のため、一般的に肌は滑らかで寸法精度は優れている。","機械的品質は溶接部がないためほぼ均一である。"],"継目なし鋼管には溶接継目がないため、溶接金属・熱影響部・母材の間で機械的性質が変わるという不均一は生じない。その一方、せん孔・圧延・伸管に由来するきずや寸法偏差は発生し得るため、溶接部がないことは欠陥がないことを意味しない。\n出典: 1.3.29",["非鉄金属","継目なし銅管の品質上の特徴"]],["次の文は、電縫鋼管の品質上の特徴について述べたものである。正しいものを選べ。",["素材は帯鋼を使用するため一般的に肌は滑らかで、寸法精度は優れている。"],["溶接部は溶接金属、熱影響部及び母材部で構成されるが、それぞれの機械的品質及び寸法精度は均一である。","素材は帯鋼を使用するため一般的に肌は滑らかで、寸法精度は優れている。","マンネスマンせん孔方式及びプレスせん孔方式による製管法のため、一般的に肌は滑らかで寸法精度は優れている。","機械的品質は、溶接部がないためほぼ均一である。"],"電縫鋼管は帯鋼を素材とするため、一般に表面状態や寸法精度を良好にしやすい。ただし長手方向に溶接部があり、溶接金属・熱影響部・母材で組織や機械的性質が異なる場合がある。したがって、溶接部を含めた品質管理が必要である。\n出典: 1.3.30",["鋼管・鋼板","電縫鋼管の品質上の特徴"]],["次の文は、継目無し銅管の品質上の特徴について述べたものである。正しいものを選べ。",["機械的品質は、溶接部がないためほぼ均一である。"],["マンネスマンせん孔方式及びプレスせん孔方式による製管法のため、一般的にきずは存在しない。","マンネスマンせん孔方式及びプレスせん孔方式による製管法のため、一般的に肌は滑らかである。","マンネスマンせん孔方式及びプレスせん孔方式による製管法のため、一般的に寸法精度は優れている。","機械的品質は、溶接部がないためほぼ均一である。"],"継目なし鋼管は溶接部を持たず、管周方向に比較的均一な機械的性質を得やすい。マンネスマンせん孔やプレスせん孔で製造されるが、内面・外面きずや偏肉などが生じることはあり、無欠陥とは限らない。寸法精度や表面状態は製造方式・仕上げ条件に左右される。\n出典: 1.3.31",["非鉄金属","継目無し銅管の品質上の特徴"]],["次の文は、電縫鋼管の品質上の特徴について述べたものである。誤っているものを選べ。",["機械的品質は、溶接部がないためほぼ均一である。"],["溶接部は溶接金属、熱影響部及び母材部で構成される。","素材は帯鋼を使用するため、一般的に肌は滑らかである。","素材は帯鋼を使用するため、一般的に寸法精度は優れている。","機械的品質は、溶接部がないためほぼ均一である。"],"電縫鋼管は帯鋼を成形・溶接して作るため、溶接金属、熱影響部、母材から構成される。素材の帯鋼は表面が滑らかで寸法精度が比較的高いことが多いが、溶接部には未溶着やビード残りなど固有の欠陥が生じる可能性がある。\n出典: 1.3.32",["鋼管・鋼板","電縫鋼管の品質上の特徴"]],["次の語群の中で、継目なし鋼管に発生するときずとして誤っているものを選べ。",["フッククラックなどのように帯鋼中の介在物を起因とするきず"],["シューマークなどのようにせん孔工程で発生するときず","マンドレル内面線へげなどのように伸管工程で発生するときず","フッククラックなどのように帯鋼中の介在物を起因とするきず","プラグ内面すじなどのように伸管工程で発生するときず"],"フッククラックは、電縫鋼管の溶接部近傍において、帯鋼中の介在物などを起点として発生する特徴的な欠陥である。継目なし鋼管のせん孔工程に生じるシューマークや、伸管工程に生じるマンドレル・プラグ由来の内面きずとは発生工程が異なる。\n出典: 1.3.33",["鋼管・鋼板","継目なし鋼管に発生するときず"]],["次の語群の中で、電縫鋼管に発生するときずとして正しいものを選べ。",["フッククラックなどのように帯鋼中の非金属介在物を起因とするきず"],["シューマークなどのようにせん孔工程で発生するときず","マンドレル内面線へげなどのように伸管工程で発生するときず","フッククラックなどのように帯鋼中の非金属介在物を起因とするきず","プラグ内面すじなどのように伸管工程で発生するときず"],"電縫鋼管では、素材である帯鋼に含まれる非金属介在物などを起点としてフッククラックが発生することがある。これは溶接工程だけが原因の欠陥ではなく、素材品質にも関係する。シューマークなどのせん孔起因きずは継目なし鋼管に特徴的である。\n出典: 1.3.34",["鋼管・鋼板","電縫鋼管に発生するときず"]],["次の語群の中で、電縫鋼管に発生するときずとして正しいものを選べ。",["未溶着などのように溶接工程で発生するときず"],["シューマークなどのようにせん孔工程で発生するときず","未溶着などのように溶接工程で発生するときず","マンドレル内面線へげなどのように伸管工程で発生するときず","プラグ内面すじなどのように伸管工程で発生するときず"],"未溶着は、電縫鋼管の接合面が十分に加熱・加圧されず、完全に接合されない溶接工程由来の欠陥である。溶接条件、エッジ状態、加熱・加圧の不適切さなどが原因となる。せん孔・伸管工程で生じる内面きずとは区別する。\n出典: 1.3.35",["鋼管・鋼板","電縫鋼管に発生するときず"]],["次の語群の中で、電縫鋼管に発生するときずとして誤っているものを選べ。",["マンドレル内面線へげなどのように伸管工程で発生するときず"],["ビード残りなどのように溶接工程で発生するときず","マンドレル内面線へげなどのように伸管工程で発生するときず","フッククラックなどのように帯鋼中の介在物を起因とするきず","未溶着などのように溶接工程で発生するときず"],"マンドレル内面線へげは、継目なし鋼管の伸管工程で工具と管内面の接触などにより生じる内面きずである。電縫鋼管の代表的な欠陥には、溶接工程に由来する未溶着やビード残り、素材介在物に起因するフッククラックなどがある。\n出典: 1.3.36",["鋼管・鋼板","電縫鋼管に発生するときず"]],["次の文は、各種鋼管の用途上の特徴について述べたものである。正しいものを選べ。",["継目なし鋼管及び電縫鋼管のいずれも熱伝達用鋼管として使用される。"],["継目なし鋼管の主要な用途は、水道用鋼管である。","電縫鋼管の主要な用途は、油井管（石油掘削用ドリルパイプ）である。","継目なし鋼管及び電縫鋼管のいずれも熱伝達用鋼管として使用される。","継目なし鋼管及び電縫鋼管の用途は、すべて同じである。"],"継目なし鋼管と電縫鋼管は、いずれも寸法・材質・用途に応じて熱伝達用鋼管などに使用される。製法による特徴はあるが、用途が完全に分かれているわけではない。用途を覚える際は、使用圧力、寸法、材質、要求品質などの条件と併せて理解する。\n出典: 1.3.37",["鋼管・鋼板","各種鋼管の用途上の特徴"]],["次の文は、溶接鋼管の製造工程について述べたものである。正しいものを選べ。",["溶接鋼管は帯鋼又は鋼板を素材とし、種々の方式で円筒形に成形され製品となる。"],["溶接鋼管は帯鋼又は鋼板を素材とし、種々の方式で円筒形に成形され製品となる。","溶接鋼管の素材の突合せ目となる部分は溶接又は接着されるため、開先加工は施されない。","溶接鋼管の素材の突合せ目となる部分は開先加工を施すが、開先は必ずX形開先でなければならない。"],"溶接鋼管は、帯鋼または鋼板を円筒形に成形し、突合せ部を溶接して製造する。成形方式や管径・板厚によって溶接法や開先形状は異なり、必ずX形開先になるわけではない。素材の端部形状や溶接方法に適した継手設計が必要である。\n出典: 1.3.38",["鋼管・鋼板","溶接鋼管の製造工程"]],["次の文は、継目なし鋼管の製造工程について述べたものである。正しいものを選べ。",["継目なし鋼管は、その素材となる中実の丸又は角の鋼片をせん孔機で管状素管に圧延し、その後、各種伸管などを行う工程を経て製品となる。"],["継目なし鋼管は、その素材となる中実の丸又は角の帯鋼を溶接で管状素管に成形し、その後、各種の圧延機で整形され製品となる。","継目なし鋼管はその素材となる中実の丸又は角の鋼片を鍛造で管状素管に成形し、その後、各種鍛造機で伸管され製品となる。","継目なし鋼管は、その素材となる中実の丸又は角の鋼片をせん孔機で管状素管に圧延し、その後、各種伸管などを行う工程を経て製品となる。","継目なし鋼管は、その素材となる中実の丸又は角の鋼片を溶接で管状素管に圧延し、その後、各種鍛接などを行う工程を経て製品となる。"],"継目なし鋼管は、中実の丸鋼片などを加熱し、せん孔機で中空の素管に加工した後、圧延や伸管によって寸法・肉厚を整える。素材を溶接して管状にする工程はなく、継目を持たないことが名称の由来である。\n出典: 1.3.39",["鋼管・鋼板","継目なし鋼管の製造工程"]],["次の文は、工業用純銅の特徴について述べたものである。誤っているものを選べ。",["結晶構造は面心立方構造であり、磁石に吸着される。"],["電気伝導率及び熱伝導率は、銀に次いで優れている。","鉄鋼などに比べると、耐食性に優れている。","比重は、鋼よりも大きい。","結晶構造は面心立方構造であり、磁石に吸着される。"],"(d) 銅は非磁性体であり、磁石に吸着されない。 出典: 1.4.1.1",["非鉄金属","工業用純銅の特徴"]],["次の文は、最も広く用いられている無酸素銅について述べたものである。誤っているものを選べ。",["電気伝導率は、りん脱酸銅に劣る。"],["タフピッチ銅及びりん脱酸銅と調べると、最も不純物の少ない高純度銅である。","タフピッチ銅は水素ぜい性を起こさない。","電気伝導率は、りん脱酸銅に劣る。","無酸素銅は、展延性、絞り加工性及び溶接性に優れている。"],"(c) 電気伝導率は、りん脱酸銅よりも大きい。 出典: 1.4.1.2",["非鉄金属","最も広く用いられている無酸素銅"]],["次の文は、銅合金について述べたものである。誤っているものを選べ。",["亜鉛が添加されると、比重は少し増大する。"],["黄銅は銅と亜鉛の合金であり、銅中の亜鉛の量が増大すると、はじめ面心立方構造（α相: 単相: 七三黄銅が代表例である）であったものが、亜鉛の量が約40質量%（六四黄銅が代表例である）になると、α+β相（β相: 体心立方構造）に変化する。","一般に、溶質量が増大すると伸びは減少し、強さは増大するが、七三黄銅においては純銅よりも伸び及び強さの両方が増大するのが特徴である。","亜鉛が添加されると、比重は少し増大する。","亜鉛が添加されることによって、電気伝導度は純銅に比べるとかなり小さくなる。"],"(c) 比重は、少し低下する（銅の比重: 8.9、亜鉛の比重: 7.1）。 出典: 1.4.1.3",["非鉄金属","銅合金"]],["次の文は、青銅について述べたものである。誤っているものを選べ。",["青銅の電気伝導度及び熱伝導度は、純銅と比べてもあまり変わらないのが特徴である。"],["銅と錫の合金を青銅という。","錫は耐食性を改善する効果が大きいため、黄銅よりも耐食性は優れている。","りん青銅は、銅+錫（3.5%〜9%）にりんを0.03%〜0.35%添加した合金で、優れたばね材料として用いられている。","青銅の電気伝導度及び熱伝導度は、純銅と比べてもあまり変わらないのが特徴である。"],"(d) 青銅の電気伝導度及び熱伝導度は、純銅と比べると、錫量の増大とともに非常に低下する。 出典: 1.4.1.4",["非鉄金属","青銅"]],["次の文は、アルミニウム青銅について述べたものである。誤っているものを選べ。",["海水に対する耐食性は、ステンレス鋼に比べると劣るのが欠点である。"],["銅に7%〜12%のアルミニウムを含有する合金を、アルミニウム青銅という。","アルミニウム青銅には錫は含まれていない。","アルミニウムの他に、鉄、マンガンやニッケルを添加してあるため、黄銅よりも優れた強さと硬さを有する。","海水に対する耐食性は、ステンレス鋼に比べると劣るのが欠点である。"],"(d) 海水に対する耐食性は、ステンレス鋼に比べると大差はない。 出典: 1.4.1.5",["非鉄金属","アルミニウム青銅"]],["次の文は、時効硬化型銅合金について述べたものである。誤っているものを選べ。",["クロム銅やジルコニウム銅は、ベリリウム銅に比べると、電気伝導度は小さい。"],["ベリリウム銅は、銅にベリリウムと少量のコバルトを添加した合金で、バネ材料として用いられている。","ベリリウム銅の電気伝導度は、黄銅や青銅よりも大きい。","クロム銅やジルコニウム銅は、ベリリウム銅に比べると、電気伝導度は小さい。","ベリリウム銅は、打撃時に火花が飛ばない特長がある。"],"(c) クロム銅やジルコニウム銅は、ベリリウム銅に比べると、電気伝導度は大きい。 出典: 1.4.1.6",["非鉄金属","時効硬化型銅合金"]],["次の文は、鋳物用非鉄金属合金について述べたものである。誤っているものを選べ。",["合金が凝固する時に、最初に晶出する結晶は、その合金の化学組成に比べて純度のが低いのが一般的である。"],["一般に、金属が凝固すると凝固収縮をするが、水のように膨張する例として、アンチモン及びビスマスがある。","一般に、融点が低いと溶解が容易であるが、雰囲気ガスと反応性が強い金属は溶解・鋳造が困難である。この例として、マグネシウム及びアルミニウムがある。","合金が凝固する時に、最初に晶出する結晶は、その合金の化学組成に比べて純度のが低いのが一般的である。","鉛のように重金属を含む非鉄合金鋳物では、重力偏析が起こりやすい。"],"(c) 合金が凝固する時に、最初に晶出する結晶は、その合金の化学組成に比べて純度が高いのが一般的である。 出典: 1.4.1.7",["非鉄金属","鋳物用非鉄金属合金"]],["次の文は、鋳物のきずについて述べたものである。誤っているものを選べ。",["凝固収縮が大きい合金と小さい合金を比較すると、小さい合金の方の割れは生じやすい。"],["凝固温度範囲が広い合金の場合には、凝固収縮が起きた時に溶湯の補給が十分に行われないため、ざく巣が生じやすい。","凝固収縮が大きい合金と小さい合金を比較すると、小さい合金の方の割れは生じやすい。","りん青銅やアルミニウム青銅の溶湯は水素ガスを吸収しやすいため、ピンホールが生じやすい。","銅－亜鉛合金においては、鋳造後に残留応力が存在していると、時期割れや応力腐食割れが生じることがある。"],"(b) 凝固収縮が大きい合金の方が鋳造割れは生じやすい。 出典: 1.4.1.8",["鋳造・鍛造","鋳物のきず"]],["次の文は、銅合金について述べたものである。誤っているものを選べ。",["銅に7%〜12%のアルミニウムを含有する合金を、アルミニウム青銅といい、すずは数%含まれているだけである。"],["黄銅は銅と亜鉛の合金である。","錫とすずの合金を青銅という。","銅に7%〜12%のアルミニウムを含有する合金を、アルミニウム青銅といい、すずは数%含まれているだけである。","ベリリウム銅は、銅にベリリウムと少量のコバルトを添加した合金である。"],"(c) アルミニウム青銅には、すずは含まれていない。 出典: 1.4.1.9",["非鉄金属","銅合金"]],["次の文は、銅合金鋳物の性質について述べたものである。誤っているものを選べ。",["青銅鋳物では、肉厚が変化すると機械的性質が大きく変化する。これを質量効果といい、肉厚が大きくなると引張強さは大きくなる。"],["一般に、銅合金鋳物は非磁性体であるが、不純物として鉄、ニッケルやコバルトの量が多くなると、磁石に吸着されやすくなる。","黄銅の電気伝導率は、青銅やアルミニウム青銅よりも大きいのが特徴である。","青銅鋳物では、肉厚が変化すると機械的性質が大きく変化する。これを質量効果といい、肉厚が大きくなると引張強さは大きくなる。","銅合金鋳物では一般に耐食性が良く、青銅系では耐海水性にも優れている。"],"(c) 質量効果により、肉厚が大きくなると引張強さは低下する。伸びや硬さも減少する。黄銅やアルミニウム青銅では肉厚による変化は少ない。 出典: 1.4.1.10",["非鉄金属","銅合金鋳物の性質"]],["次の文は、銅の性質について述べたものである。誤っているものを選べ。",["銅の密度は鉄よりも小さい。"],["銅は、電気・熱の伝導性が、銀に次いで大きく、電線、電気部品、伝熱材料として多く使われている。","銅は、イオン化傾向が、金、白金、銀に次いで小さいため、鉄鋼等に比べては耐食性が良く、大気や淡水によく耐える。","銅の密度は鉄よりも小さい。","銅は、美しい光沢を持っているため、装飾目的にも多く用いられる。"],"銅の密度は約8.9 g/cm³で、鉄の約7.8 g/cm³より大きい。銅は銀に次ぐ高い電気・熱伝導性、良好な耐食性、加工性を持つため、電線・電気部品・熱交換器などに広く用いられる。\n出典: 1.4.1.11",["非鉄金属","銅の性質"]],["次の文は、黄銅（別名、真ちゅう）について述べたものである。正しいものを選べ。",["Cu-Zn系の銅合金を黄銅という。"],["Cu-Al系の銅合金を黄銅という。","Cu-Sn系の銅合金を黄銅という。","Cu-Zn系の銅合金を黄銅という。","Cu-Mn系の銅合金を黄銅という。"],"黄銅は銅と亜鉛を主成分とするCu-Zn系合金である。亜鉛量によってα黄銅、α+β黄銅などに分類され、加工性や強さが変わる。Cu-Sn系は青銅、Cu-Al系はアルミニウム青銅と呼ばれる。\n出典: 1.4.1.12",["非鉄金属","黄銅（別名、真ちゅう）"]],["次の文は、青銅（別名、砲金）について述べたものである。正しいものを選べ。",["Cu-Sn系の銅合金を青銅という。"],["Cu-Al系の銅合金を青銅という。","Cu-Sn系の銅合金を青銅という。","Cu-Zn系の銅合金を青銅という。","Cu-Mn系の銅合金を青銅という。"],"青銅は一般に銅と錫を主成分とするCu-Sn系合金である。Cu-Zn系は黄銅、Cu-Al系はアルミニウム青銅であり、主添加元素によって名称が区別される。実用合金には他元素を少量添加した種類もある。\n出典: 1.4.1.13",["非鉄金属","青銅（別名、砲金）"]],["次の文は、青銅の性質について述べたものである。誤っているものを選べ。",["CuにSnが合金化されると融点が上がるために、高温で使用する用途に適している。"],["Cu-Sn系合金ではSn（すず）の固溶によって引張強さは増大するが、伸びは低下する。","CuにSnが合金化されると融点が上がるために、高温で使用する用途に適している。","Snは鋳造性や耐食性をよくするため、Cu-Sn系合金はむしろ鋳造用として古くから多く使用されている。","Cu-Sn系合金で、Sn含有量が増加すると、電気及び熱伝導率は著しく低下する。"],"錫を銅に添加すると固溶強化などにより強さは増すが、電気・熱伝導率は純銅より低下する。青銅は鋳造性や耐食性に優れ、軸受、バルブ、ポンプ部品などに利用されるが、融点が上がることを理由に高温用途に適すると単純にはいえない。\n出典: 1.4.1.14",["非鉄金属","青銅の性質"]],["次の文は、アルミニウムの特徴について述べたものである。正しいものを選べ。",["電気伝導率は、銀、金そして銅に次いで大きい。"],["電気伝導率は、銀、金そして銅に次いで大きい。","融点は、鉄の約2倍である。","比重は、鋼や銅よりもかなり大きい。","結晶構造は体心立方構造であるが、低温ぜい性はない。"],"(d) アルミニウムは面心立方構造であり、低温ぜい性はない。 出典: 1.4.2.1",["非鉄金属","アルミニウムの特徴"]],["次の文は、アルミニウムの性質について述べたものである。正しいものを選べ。",["アルミニウム合金で強さの大きいものは、一般的な軟鋼よりも大きい。"],["純アルミニウムの電気伝導率は大きいが、少量の不純物が含まれるとさらに大きくなる。","アルミニウムは、表面に形成された緻密な酸化皮膜のため、耐食性が悪い。","アルミニウムの線膨張係数は、鉄の約1/2である。","アルミニウム合金で強さの大きいものは、一般的な軟鋼よりも大きい。"],"(d) アルミニウム合金で最も引張強さの大きいものは560MPa（超々ジュラルミン）程度あり、これは軟鋼よりも大きい。 出典: 1.4.2.2",["非鉄金属","アルミニウムの性質"]],["次の文は、アルミニウム合金について述べたものである。誤っているものを選べ。",["Al-Cu系合金は、時効硬化をさせた合金で、時効の時間が長ければ長いほど硬さは大きくなり、それに伴って引張強さも大きくなる。"],["アルミニウム合金は、熱処理合金と非熱処理合金に大別される。","Al-Mg系合金は、耐食性に優れ、Mg量が多くなるとともに強さは増大し、溶接構造用合金として広く用いられている。","Al-Cu系合金は、時効硬化をさせた合金で、時効の時間が長ければ長いほど硬さは大きくなり、それに伴って引張強さも大きくなる。","ジュラルミンや超ジュラルミンは、航空機用材料として広く用いられている。"],"(c) 硬さや引張強さが最大になるには、最適の時効時間があり、それよりも長くなると析出物の大きさが大きくなり、硬さや引張強さは減少する。 出典: 1.4.2.3",["非鉄金属","アルミニウム合金"]],["次の文は、アルミニウム中に発生するときずについて述べたものである。誤っているものを選べ。",["熱間圧延する場合には、材料が軟らかいためにきずが発生することはない。"],["鋳塊中には、溶解時にできた酸化物の巻き込みが起こりやすい。","鋳塊の中心部付近には気泡や収縮巣が発生しやすいが、連続鋳造で造った鋳塊には、このようなきずは発生しにくい。","鋳塊表面に、融点の低い合金部分が粒状に染み出してくる場合があるが、これを“発汗”という。","熱間圧延する場合には、材料が軟らかいためにきずが発生することはない。"],"(d) 圧延条件が悪いと、クロコダイルきずやエッジラミネーションと呼ばれるきずが発生する。 出典: 1.4.2.4",["非鉄金属","アルミニウム中に発生するときず"]],["次の文は、アルミニウム合金鋳物の鋳造法について述べたものである。誤っているものを選べ。",["砂型鋳物の方が、金型鋳物に比べて機械的性質は優れている。"],["砂型鋳物の方が、金型鋳物に比べて機械的性質は優れている。","金型鋳物では、金型面側の鋳造組織が微細で、砂型鋳物に比べてす粒子が少ない。","低圧鋳造法では、ざく巣やひけ巣が発生しにくい。","ダイキャスト法では、薄肉鋳物の製造が可能である。"],"(a) 金型鋳物の方が、砂型鋳物に比べて機械的性質は優れている。 出典: 1.4.2.5",["非鉄金属","アルミニウム合金鋳物の鋳造法"]],["次の文は、実用アルミニウム合金鋳物について述べたものである。誤っているものを選べ。",["実用Al-Mg合金のMg量は10%程度までであるが、それ以上のMg量を添加すると、引張強さはさらに増大する。"],["鋳物の肉厚が厚くなると、鋳造組織が粗大化して機械的性質が悪くなるが、この対策としては結晶粒微細化硬化のあるチタンを少量添加するのがよい。","Al-Cu系合金にNiとMgを添加した合金をY合金といい、有名なる耐熱合金である。","Al-Si合金は、鋳造性に優れているが、10%〜13%Siを含有する合金をシルミンという。","実用Al-Mg合金のMg量は10%程度までであるが、それ以上のMg量を添加すると、引張強さはさらに増大する。"],"(d) Al-Mg合金において、Mg量が約11%以上になるとβ相と呼ばれる金属間化合物が多く存在するようになり、引張強さは減少し、伸びも急激に低下する。 出典: 1.4.2.6",["非鉄金属","実用アルミニウム合金鋳物"]],["次の文は、ダイカスト用アルミニウム合金について述べたものである。誤っているものを選べ。",["鋳造に特有のピンホールの発生が少ない。"],["肉厚が1mm程度の薄いものが作製できるが、約6mm以上になると強さが低下する欠点がある。","鋳造に特有のピンホールの発生が少ない。","ダイカスト用アルミニウム合金としては、一般にシリコンを添加したことが多い。","ダイカストにおいては、鋳造品が金型へ溶着することを抑える必要があるが、これには鉄を添加するのが効果的である。"],"(b) 溶湯の射出・充てん速度が速く、充てん時間が短いため、空気や充てんガスを巻き込んで、ピンホールが発生しやすい。 出典: 1.4.2.7",["非鉄金属","ダイカスト用アルミニウム合金"]],["次の文は、アルミニウム合金の鋳造品のきずについて述べたものである。誤っているものを選べ。",["アルミニウム合金の溶解時には、フラックスで表面を覆って酸化を防いでいるため、酸化物が原因のきずは発生しない。"],["ブローホールは一般に球状で、大きさが2〜3mm以上ある空隙で、水素が発生原因になっている。","アルミニウム合金の溶解時には、フラックスで表面を覆って酸化を防いでいるため、酸化物が原因のきずは発生しない。","鋳物の肉厚変化が大きい時は、鋳型に拘束されて熱間割れが発生することがある。","溶体化処理を行う時に、鋳物を共晶温度以上に加熱すると、粒界溶融が起こることがある。"],"(b) フラックスで表面を覆っていても、撹拌などで酸化物が溶湯中に巻き込まれて、これが鋳物中に残留するきずが発生することがある。 出典: 1.4.2.8",["非鉄金属","アルミニウム合金の鋳造品のきず"]],["次の文は、アルミニウム合金鋳物について述べたものである。誤っているものを選べ。",["ダイカスト用の合金としては、Al-Cu系合金が多く用いられている。"],["アルミニウム合金の融点は、純アルミニウムよりも低くなり、溶解や鋳造が容易である。","ダイカスト用の合金としては、Al-Cu系合金が多く用いられている。","4%〜5%Mgを含むものは、溶湯が酸化しやすく、湯流れ性が悪い欠点がある。","アルミニウム合金の凝固時の体積収縮率は4%〜9%と他の合金に比べて大きいため、収縮孔が生じやすい。"],"(b) ダイカスト用の合金としては、Al-Si系合金が多く用いられている。 出典: 1.4.2.9",["非鉄金属","アルミニウム合金鋳物"]],["次の文は、アルミニウム合金金の特徴について述べたものである。誤っているものを選びなさい。",["非熱処理合金は、加工硬化を利用して強さを増加させており、これを表すために記号Oを用いている。"],["結晶構造が面心立方構造であるため、低温ぜい性を起こさない。","非熱処理合金は、加工硬化を利用して強さを増加させており、これを表すために記号Oを用いている。","熱処理合金は時効させているが、これには自然時効と人工時効がある。","アルミナ皮膜を人工的に作製する方法としてアルマイト処理があるが、この皮膜の電気伝導率はきわめて小さい。"],"(b) 加工硬化をさせた時の記号は、Oではなく、Hを用いている。 出典: 1.4.2.10",["非鉄金属","アルミニウム合金金の特徴"]],["次の文は、アルミニウムについて述べたものである。誤っているものを選べ。",["アルミニウムの融点は、1000℃を少し超えている。"],["アルミニウムは、銅を抜いて鉄鋼に次ぐ生産高となっている。","アルミニウムの比重は、鉄や銅のおよそ1/3で、構造用材料に使用される金属としては、最も軽い方の金属に属する。","アルミニウムの特徴である軽さと高い比強度によって、航空機の主要構造材料としてなくてはならないものである。","アルミニウムの融点は、1000℃を少し超えている。"],"純アルミニウムの融点は約660℃であり、1000℃を超えない。アルミニウムは軽量で、耐食性・加工性・熱伝導性に優れるため、輸送機器や建築、電気用途などに広く使用される。\n出典: 1.4.2.11",["非鉄金属","アルミニウム"]],["次の文は、金属の接合法について述べたものである。正しいものを選べ。",["溶接による接合法は、気密・水密度がよい特長がある。"],["溶接は、機械的接合法と呼ばれ、各種構造物や機械の製作の基盤技術である。","ボルトやリベットで接合する機械的接合法は、使用実績も長く、各種構造物や機械の製作の基盤技術として溶接をしのいで多く用されている。","溶接で製作された各種構造物や機械の品質管理及び品質保証は、溶接工程の管理だけで十分に達成できる。","溶接による接合法は、気密・水密度がよい特長がある。"],"溶接は、母材の一部または溶加材を溶融・加熱して一体化する接合法である。溶接継手は気密性・水密性を確保しやすく、形状の自由度も高い。一方、熱影響による材質変化や残留応力・変形が生じるため、施工管理と検査が重要である。\n出典: 1.5.1",["金属の特性・組織","金属の接合法"]],["次の文は、ボルトやリベットによる接合法に比べた溶接による接合法の長所について述べたものである。誤っているものを選べ。",["高温加熱によっても母材の材質が変化することはない。"],["継手効率が高い。","形状を自由に変計でき、継手構造が簡単になる。","高温加熱によっても母材の材質が変化することはない。","気密・水密性がよい。"],"溶接はボルト・リベット接合に比べ、重ね代や接合用部品を減らして構造を軽量・簡素化でき、継手効率や気密・水密性にも優れる。一方、溶接時の加熱によって母材の組織や機械的性質が変化し、熱影響部や残留応力が生じることがある。\n出典: 1.5.2",["溶接","ボルトやリベットによる接合法に比べた溶接による接合法の長所"]],["★次の図は、V開先の各部の名称を示している。名称のうちで誤っているものを選べ。",["開先深さ"],["開先角度","ベベル角度","開先深さ","ルート面","ルート間隔"],"出典: 1.5.3",["溶接","V開先の各部の名称"]],["次の文は、溶接継手について述べたものである。正しいものを選べ。",["部分溶込み継手の不溶着部は切欠きとなって、その先端部に応力集中を生じるため強度上注意を要する。"],["接合部断面全部が溶融している継手部を完全溶込み継手といい、接合断面の一部が不溶着のまま残っている継手部を不完全溶込み継手という。","接合部断面全部が溶融している継手部を全断面溶込み継手といい、接合断面の一部が不溶着のまま残っている継手部を部分溶込み継手という。","部分溶込み継手の不溶着部は切欠きとなるが、不溶着部の寸法が管理されていれば、その先端部に応力集中を生じることはない。","部分溶込み継手の不溶着部は切欠きとなって、その先端部に応力集中を生じるため強度上注意を要する。"],"部分溶込み継手では、接合断面の一部に未溶着部が残る。この部分は幾何学的な不連続、すなわち切欠きとして働き、先端に応力集中を生じる。未溶着部の寸法が管理されていても応力集中がなくなるわけではないため、荷重条件や設計要求に応じた評価が必要である。\n出典: 1.5.4",["溶接","溶接継手"]],["次の文は、溶接継手について述べたものである。誤っているものを選べ。",["部分溶込み継手は、溶接継手として許容されない。"],["溶接部の断面全体が溶融・凝固している継手を、完全溶込み継手という。","溶接部の断面の一部が不溶着のまま残っている継手を、部分溶込み継手という。","部分溶込み継手の不溶着部は、切欠きとなる。","部分溶込み継手は、溶接継手として許容されない。"],"部分溶込み継手は、接合断面の一部を溶融させずに残す設計の継手であり、規格や設計条件に従えば許容される。未溶着部は切欠きとなり応力集中を生じるため、完全溶込み継手より強度・疲労性能などに注意が必要だが、一律に使用禁止ではない。\n出典: 1.5.5",["溶接","溶接継手"]],["次の文は、すみ肉溶接について述べたものである。誤っているものを選べ。",["すみ肉溶接継手のサイズは、脚長より長くなることがある。"],["二つの部材のほぼ直交する面を三角形状の断面をもつ溶接金属で接合する継手を、すみ肉溶接継手という。","すみ肉溶接の大きさを指定するため、設計上用いられる寸法にサイズがある。","すみ肉溶接継手では、設計上、のど厚が重要である。","すみ肉溶接継手のサイズは、脚長より長くなることがある。"],"すみ肉溶接は、ほぼ直交する部材の隅部を三角形状の溶接金属で接合する方法である。サイズはすみ肉溶接の大きさを示す設計寸法で、脚長やのど厚と関連する。強度計算では、荷重を負担する有効断面であるのど厚が重要となる。\n出典: 1.5.6",["溶接","すみ肉溶接"]],["次の文は、被覆アーク溶接について述べたものである。誤っているものを選べ。",["被覆アーク溶接では、熱源のアークの温度は、2000℃〜4000℃といわれている。"],["被覆アーク溶接では、熱源のアークの温度は、2000℃〜4000℃といわれている。","心線に塗布された被覆剤が分解してガスを発生させるとともに、溶融してスラグとなる。","被覆剤の機能の一つとして、溶融金属の脱酸精錬がある。","適切な溶接棒を選択することによって、すべての姿勢での溶接が可能である。"],"被覆アーク溶接のアーク温度は非常に高く、一般に数千℃から1万℃程度に達する。したがって2000～4000℃とする記述は低すぎる。被覆剤はガスとスラグを生成して溶融金属を大気から保護し、脱酸・アーク安定化・溶接姿勢の改善などの役割を持つ。\n出典: 1.5.7",["溶接","被覆アーク溶接"]],["次の文は、被覆アーク溶接における被覆剤の働きについて述べたものである。正しいものを選べ。",["心線が被覆剤より早く溶け、溶接棒の先端に被覆筒ができ、アークが集中して溶込みがよくなり、下向だけでなく、立向、横向及び上向姿勢での溶接が容易になる。"],["アーク熱で分解し酸素ガスを発生し、溶融した金属を大気から遮断する。","溶融した被覆剤がスラグとなって凝固直後の溶接金属を覆って大気から遮断し、酸化や窒化を防ぎ、かつ急冷を防いでぜい化を防ぐ。","発生ガスによってアークの発生・安定・保持は容易になるが、作業性は低下する。","心線が被覆剤より早く溶け、溶接棒の先端に被覆筒ができ、アークが集中して溶込みがよくなり、下向だけでなく、立向、横向及び上向姿勢での溶接が容易になる。"],"被覆剤の一部が心線より遅く溶けると、棒先端に筒状の被覆筒が形成され、アークが集中しやすくなる。これにより溶込みやアークの指向性が改善し、立向・横向・上向などの姿勢でも溶接しやすくなる。被覆剤はガス発生やスラグ形成による大気遮断にも働く。\n出典: 1.5.8",["溶接","被覆アーク溶接における被覆剤の働き"]],["次の文は、被覆アーク溶接に用いられる溶接棒について述べたものである。正しいものを選べ。",["低水素系溶接棒は、溶接部の機械的性質（特に、衝撃特性）が良い。"],["低水素系溶接棒は、アークが安定して溶接性に優れる上に、割れ発生の原因となる水素を低くおさえてあるため高張力鋼の溶接に広く用いられる。","低水素系溶接棒は、溶接部の機械的性質（特に、衝撃特性）が良い。","イルミナイト系溶接棒は、全姿勢での作業性には問題があるため、一般には下向き溶接に使用される。","イルミナイト系溶接棒は、全姿勢での溶接に用いられるが、高価である。"],"低水素系溶接棒は、溶着金属中の拡散性水素を低く抑え、低温割れ・水素誘起割れの防止に有効である。溶接金属の靭性、特に衝撃特性に優れ、高張力鋼や厚板など拘束の大きい継手に広く用いられる。吸湿すると性能が低下するため、乾燥・保管管理が重要である。\n出典: 1.5.9",["溶接","被覆アーク溶接に用いられる溶接棒"]],["次の文は、被覆アーク溶接とマグ溶接を比較したものである。誤っているものを選べ。",["マグ溶接の大きな特長として、風の影響を受けないことがあげられる。"],["被覆アーク溶接では溶接棒を1本毎に取り替えながら溶接する必要があるため、能率が悪い。","マグ溶接では、細い溶接ワイヤをコイル状に巻いたものを自動的に送給している。","マグ溶接が、半自動アーク溶接と呼ばれるのは、ワイヤの送給が自動的であるが、トーチの操作は作業者によって行われるためである。","マグ溶接の大きな特長として、風の影響を受けないことがあげられる。"],"MAG溶接はシールドガスを用いるガスシールドアーク溶接であり、風によってシールドガスが吹き流されると大気が溶融池に入り、気孔などの欠陥が生じる可能性がある。したがって屋外では風対策が必要で、「風の影響を受けない」は誤りである。\n出典: 1.5.10",["溶接","次の文は、被覆アーク溶接とマグ溶接を比較したものである。誤っているものを選べ。"]],["次の文は、各溶接法の電極とシールドガスについて述べたものである。正しいものを選べ。",["被覆アーク溶接では非消耗式電極である溶接棒（被覆剤を塗布した心線）を用い、シールドガスとしては被覆剤がアーク熱で分解したガスを用いることが一般である。"],["マグ溶接では消耗式電極であるソリッドワイヤを用い、シールドガスとして不活性ガスを使用することが一般的である。","被覆アーク溶接では非消耗式電極である溶接棒（被覆剤を塗布した心線）を用い、シールドガスとしては被覆剤がアーク熱で分解したガスを用いることが一般である。","ティグ溶接は非消耗式電極であるタングステン電極を用い、シールドガスとしてCO2ガスを使用することが一般的である。","サブマージアーク溶接では非消耗式電極であるソリッドワイヤを用い、シールドガスとしてCO2ガスを使用することが一般的である。"],"被覆アーク溶接は、被覆剤を塗布した心線を消耗電極として用い、被覆剤がアーク熱で分解・反応して生じるガスやスラグで溶融池を保護する。TIG溶接は非消耗タングステン電極と不活性ガス、MAG溶接は消耗ワイヤと活性ガスを用いる点で異なる。\n出典: 1.5.11",["溶接","各溶接法の電極とシールドガス"]],["次の文は、サブマージアーク溶接の特徴について述べたものである。誤っているものを選べ。",["下向、立向、横向、上向等、溶接姿勢に制約がない。"],["シールドガスの供給が不要である。","自動溶接に適している。","大電流を入力できる。","下向、立向、横向、上向等、溶接姿勢に制約がない。"],"サブマージアーク溶接は、粒状フラックスの下でアークを発生させ、アークと溶融池をフラックスで覆う自動溶接法である。大電流を用いて高能率に溶接できる一方、溶融池やフラックスを保持する必要があるため、主に下向・水平姿勢に適し、立向・上向姿勢には制約がある。\n出典: 1.5.12",["溶接","サブマージアーク溶接の特徴"]],["次の文は、溶接熱影響部の特徴について述べたものである。誤っているものを選べ。",["ボンド部には内部欠陥としてアンダカットが発生しやすく、ぜい化と応力集中によって割れが発生しやすい。"],["硬さは、ボンド付近の熱影響部が最も大きくなる。","熱影響部は、溶接金属に接する母材部でほぼAc1（約750℃）以上に加熱された部分である。","熱影響部のうちでボンド部に近い約1250℃以上に加熱された部分は、過熱組織となり結晶粒が粗大化する。","ボンド部には内部欠陥としてアンダカットが発生しやすく、ぜい化と応力集中によって割れが発生しやすい。"],"ボンド部は溶接金属と母材の境界にあたり、その近傍の熱影響部は高温に加熱されて結晶粒が粗大化しやすい。アンダカットは溶接止端などの表面に生じる溝状の形状不良であり、ボンド部に生じる内部欠陥ではない。粗粒化による靭性低下や応力集中は割れの要因となる。\n出典: 1.5.13",["溶接","溶接熱影響部の特徴"]],["次の語群の順序は、溶接熱影響部の各領域の名称を溶融金属から母材に向かって並べたものである。正しいものを選べ。",["粗粒域→混粒域→細粒域→粒状パーライト域"],["粗粒域→混粒域→細粒域→粒状パーライト域","粒状パーライト域→粗粒域→混粒域→細粒域","混粒域→粗粒域→細粒域→粒状パーライト域"],"溶接熱影響部は、溶融金属に近い側から粗粒域、混粒域、細粒域、変態点以下に加熱された領域などに分けられる。ボンド近傍は高温にさらされて結晶粒が粗大化し、離れるにつれて最高到達温度が低下するため、組織の変化も段階的になる。\n出典: 1.5.14",["溶接","溶接熱影響部"]],["次の文は、オーステナイト系ステンレス鋼の溶接部の鋭敏化現象に関連した内容について述べたものである。正しいものを選べ。",["オーステナイト系ステンレス鋼溶接部で、ボンド部から少し離れた熱影響部の結晶粒界が選択的に腐食されやすくなる現象を鋭敏化現象という。"],["オーステナイト系ステンレス鋼を溶接した場合に、止端部から溶融金属側に少し離れた箇所の結晶粒界が選択的に腐食されることがある。","オーステナイト系ステンレス鋼溶接部で、ボンド部から少し離れた熱影響部の結晶粒界が選択的に腐食されやすくなる現象を鋭敏化現象という。","溶接時の温度上昇によって熱影響部に固溶されたCのすべては、溶接後の冷却中に結晶粒界に排出される。","熱影響部の結晶粒界には炭化物が析出するが、これはNiとCの化合物である。"],"オーステナイト系ステンレス鋼が溶接時に約500～800℃の温度域を通過・保持すると、粒界にクロム炭化物が析出し、その周辺のクロム濃度が低下する。粒界近傍の耐食性が低下して粒界腐食を受けやすくなる現象が鋭敏化である。析出物は主にクロム炭化物であり、ニッケル炭化物ではない。\n出典: 1.5.15",["溶接","オーステナイト系ステンレス鋼の溶接部の鋭敏化現象に関連した内容"]],["次の語群は、溶接によって金属材料中に生じる基本的な変形を示したものである。正しいものを選べ。",["横収縮、縦収縮、角変形、回転変形、縦曲がり変形、座屈変形"],["横収縮、縦収縮、角変形、座屈曲がり変形、弾性変形","横収縮、縦収縮、回転変形、塑性変形、座屈変形","横収縮、縦収縮、角変形、回転変形、縦曲がり変形、座屈変形","角変形、回転変形、縦曲がり変形、弾性変形"],"溶接では局部加熱と冷却に伴う収縮が不均一に生じ、横収縮、縦収縮、角変形、回転変形、縦曲がり、座屈変形などが発生する。変形の種類は、溶接線に対する方向や部材の拘束条件によって整理できる。弾性変形は基本的な溶接変形の分類とは異なる。\n出典: 1.5.16",["溶接","溶接によって金属材料中に生じる基本的な変形"]],["次の文は、金属材料の残留応力について述べたものである。正しいものを選べ。",["引張残留応力は、延性材料の静的強さに対してはほとんど影響を与えない。"],["引張残留応力は、延性材料の静的強さに対してはほとんど影響を与えない。","引張残留応力は、ぜい性破壊に対してほとんど影響を与えない。","引張残留応力は、疲労破壊に対してほとんど影響を与えない。","引張残留応力は、応力腐食割れに対してほとんど影響を与えない。"],"引張残留応力は、外力がなくても材料内部に残る引張応力である。延性材料の静的引張強さには影響が比較的小さい場合があるが、ぜい性破壊ではき裂先端の応力を高め、疲労では平均応力を増加させ、応力腐食割れでは引張応力条件を満たすため、いずれも発生・進展を助長し得る。\n出典: 1.5.17",["破壊・強度・試験","金属材料の残留応力"]],["次の文は、溶接欠陥について述べたものである。誤っているものを選べ。",["溶接欠陥の発生原因を究明し再発防止策を講じることによって、品質管理・品質保証のための非破壊検査を省略することができる。"],["溶接欠陥は、切欠きとなって応力集中を起こし、破壊の起点となり、強さに対して悪影響を及ぼす。","溶接欠陥が生じたことは溶接管理になんらかの不備があったことであり、溶接管理の適否の判断材料となる。","溶接欠陥の発生原因を究明し再発防止策を講じることによって、品質管理・品質保証のための非破壊検査を省略することができる。","内部にある溶接欠陥の検出には、主として放射線透過試験及び超音波探傷試験が適用される。"],"溶接欠陥は切欠きや断面減少を生じ、応力集中やき裂発生の原因となる。欠陥の原因究明と再発防止は重要だが、それによって非破壊検査が不要になるわけではない。非破壊検査は製品の品質を確認し、規格・設計要求への適合を客観的に確認する役割を持つ。\n出典: 1.5.18",["溶接","溶接欠陥"]],["次の文は、溶接欠陥について述べたものである。正しいものを選べ。",["溶接金属の止端部で、溶融金属と母材が融合しない重なった部分をオーバーラップといい、これは融合不良と似た欠陥である。"],["溶融金属中のガスが溶融金属中に閉じこめられた空洞をピット、表面に現れたものをブローホールといい、球形に近いものが多い。","スラグが、溶融金属の凝固時に浮上する時間が不足して溶融金属中に閉じこめられたものをスラグ巻込みという。形状は、スラグの表面張力のため球形をしている。","先行ビードと次層のビード、又は開先面とビードの溶接境界面が十分に融けあっていない欠陥を溶込み不良という。","溶接金属の止端部で、溶融金属と母材が融合しない重なった部分をオーバーラップといい、これは融合不良と似た欠陥である。"],"オーバーラップは、溶接金属が母材表面に十分融合しないまま重なった状態で、止端部などに生じる形状上の欠陥である。融合不良は溶接金属と母材またはビード間が十分に溶け合っていない内部・境界欠陥で、両者は融合が不十分という点で似るが、形態と位置が異なる。\n出典: 1.5.19",["溶接","溶接欠陥"]],["次の文は、鋼溶接部に発生する割れについて述べたものである。正しいものを選べ。",["高温割れは、結晶粒内を伝播しているのが特徴である。"],["高温割れは、結晶粒内を伝播しているのが特徴である。","高温割れの例として、クレータ割れやなし形割れがある。","低温割れの原因として、熱影響部の組織、溶接部の拡散性水素及び溶接部に生じる応力がある。","低温割れの例として、ビード下割れ、ルート割れ及び止端割れがある。"],"溶接割れは発生温度などにより高温割れと低温割れに大別される。高温割れは凝固過程や高温域で生じ、低温割れは溶接後に温度が低下してから、硬化組織・拡散性水素・拘束応力などが重なって発生する。発生位置は溶接金属にも熱影響部にもなり得る。\n出典: 1.5.20",["溶接","鋼溶接部に発生する割れ"]],["次の文は、溶接割れについて述べたものである。正しいものを選べ。",["止端割れは、すみ肉溶接や一角溶接の場合に発生しやすい。特に、溶接金属の強さが大きい場合には、予熱を行い、層間温度を保つことが必要である。"],["ルート割れは、特に高張力鋼の初層溶接を行ったときに生じ、溶接終了後に発生する水素拡散に支配される遅れ割れである。熱影響部には発生するが、溶融金属には認められない。","ラメラテアは、鋼板の板厚方向に大きな圧延応力が加わるような溶接継手において、鋼板表面に平行に発生する層状の割れで、ボンド部や熱影響部に発生する。","ビード下割れは、ボンド部に沿って熱影響部の外側の母材に発生する割れで、拡散性水素、組織の硬化や拘束力が原因となって発生する。","止端割れは、すみ肉溶接や一角溶接の場合に発生しやすい。特に、溶接金属の強さが大きい場合には、予熱を行い、層間温度を保つことが必要である。"],"止端割れは、溶接止端部に応力集中が生じるすみ肉溶接などで発生しやすい。高張力鋼などでは硬化組織や拡散性水素、拘束応力が低温割れを助長するため、適切な予熱と層間温度管理、低水素系溶接材料の使用などが対策となる。\n出典: 1.5.21",["溶接","溶接割れ"]],["次の文は、溶接欠陥について述べたものである。正しいものを選べ。",["溶接割れには、高温割れと低温割れに大別される。"],["溶接割れには、高温割れと低温割れに大別される。","溶接割れは、溶接金属のみに発生し、熱影響部には発生しない。","溶接割れは、切欠きとはなるが、溶接継手の強さにはあまり影響しない。","低温割れとは、溶接部の温度が常温付近に低下してから発生するものをいう。"],"溶接割れは発生温度によって高温割れと低温割れに分けられ、溶接金属部だけでなく熱影響部にも発生する。低温割れは溶接後、部材温度が低下してから遅れて発生する場合があり、拡散性水素、硬化組織、引張応力・拘束が主な要因となる。\n出典: 1.5.22",["溶接","溶接欠陥"]],["次の文は、溶接欠陥について述べたものである。誤っているものを選べ。",["アークストライクは、アークあるいは溶湯の流れで止端部に沿って母材が掘られ、溶接金属が満たされないで溝を生じたものをいう。"],["融合不良は、溶融金属と母材、あるいは多層盛のパス間の共通溶融境界部が十分に融合していないものをいう。","スラグ巻込みは、前層の残留スラグが十分に除去されないで溶接金属中に残ってしまう場合発生する。","ブローホールは、溶融金属中のCO、H2、N2などのガスが表面に浮上しないうちに凝固が終了し、溶融金属中に閉じ込められたものをいう。","アークストライクは、アークあるいは溶湯の流れで止端部に沿って母材が掘られ、溶接金属が満たされないで溝を生じたものをいう。"],"アークストライクは、溶接ビード外で誤ってアークを発生させた跡であり、局部的な急熱・急冷による硬化や割れの起点となる可能性がある。母材が掘られて溝ができ、溶接金属で満たされない欠陥はアンダカットであり、名称と発生状況を区別する。\n出典: 1.5.23",["溶接","溶接欠陥"]],["次の文は、溶接欠陥について述べたものである。正しいものを選べ。",["スラグ巻込みは、スラグや溶融金属中に生じたFe、MnやSiなどの酸化物が浮上しきれないで、溶融金属中に残留したものである。"],["融合不良は、溶融金属中にのみ発生し、開先面に沿って発生することはない。","ブローホールの形状は、球状に近いものだけである。","スラグ巻込みは、スラグや溶融金属中に生じたFe、MnやSiなどの酸化物が浮上しきれないで、溶融金属中に残留したものである。","鋼溶接部には、低温割れのみが発生し、高温割れは発生しない。"],"スラグ巻込みは、溶接中に生じたスラグや金属酸化物などが溶融池から浮上・除去されず、凝固した溶接金属内に残留した欠陥である。多層溶接では前層のスラグ除去不足も原因となる。スラグは非金属介在物として応力集中や靭性低下を招く。\n出典: 1.5.24",["溶接","溶接欠陥"]],["次の文は、溶接継手の不連続部について述べたものである。正しいものを選べ。",["不連続部の強さへの影響の強さは、不連続部の鋭さ、方向、大きさ、存在位置などと、これに働く応力の大きさ、方向などが関係する。"],["不連続部は切欠きとなって塑性変形を生じるが、破壊の起点にはならない。","不連続部は切欠きとなって、その底には、切欠きを考慮しないで計算した応力より小さな応力が働く。","不連続部の強さへの影響の強さは、不連続部の鋭さ、方向、大きさ、存在位置などと、これに働く応力の大きさ、方向などが関係する。","不連続部は遷移温度やぜい性材料の破壊強さに対して悪影響を及ぼすが、疲労強さには影響を及ぼさない。"],"溶接部の不連続部が強度に及ぼす影響は、単純な大きさだけでは決まらない。先端の鋭さ、長さ・高さ、向き、表面または内部の位置、作用応力の方向と大きさなどが関係する。特に応力に直交する鋭い不連続は応力集中が大きく、き裂状欠陥は危険性が高い。\n出典: 1.5.25",["溶接","溶接継手の不連続部"]],["次の文は、溶接による割れについて述べたものである。正しいものを選べ。",["溶接による割れの発生位置には、溶接金属部及び熱影響部がある。"],["溶接による割れの発生位置には、溶接金属部及び熱影響部がある。","溶接による割れは、発生温度の点から高温割れと、約800℃以下での低温割れなどに分類される。","高温割れは、溶接金属の凝固が完了する直前で、凝固した結晶粒の間に溶融金属が薄膜状に存在する時、外部から収縮応力が起こると発生する。","低温割れの発生には熱影響部の組織、溶接部の拡散性窒素、溶接部の応力などが影響する。"],"溶接割れは溶接金属部と熱影響部のいずれにも発生する。高温割れは凝固末期などに結晶粒界に残る液膜が収縮応力で分離することで生じる。一方、低温割れは拡散性水素、硬化した組織、拘束応力などが関与し、冷却後に遅れて発生することがある。\n出典: 1.5.26",["溶接","溶接による割れ"]],["次の文は、融合不良について述べたものである。正しいものを選べ。",["融合不良は、溶接施工条件及び積層方法の不適切、開先面の汚れなどによって発生する。"],["融合不良は、溶接施工条件及び積層方法の不適切、開先面の汚れなどによって発生する。","融合不良は、開界面とビード、あるいは多層盛のパス間の不溶融境界部に残存するスラグが溶融金属中に閉じこめられたものである。","融合不良は、割れ状になっていても、割れ先端の曲率半径が大きく、応力集中を起こしにくいという特徴がある。","融合不良は高温割れの一種である。"],"融合不良は、溶接金属と母材、または多層溶接のビード間が十分に溶融・融合していない欠陥である。開先面の汚れ、入熱不足、溶接速度過大、トーチ角度や積層方法の不適切さなどが原因となる。割れ状の鋭い不連続となる場合があり、応力集中を生じやすい。\n出典: 1.5.27",["金属の特性・組織","融合不良"]],["次の文は、溶接部の欠陥について述べたものである。正しいものを選べ。",["スラグ巻込みは前層の残留スラグ、あるいは溶接金属中に生じたFe、Mn、Siなどの酸化物や窒化物が浮上しないで溶接金属中に分布する場合に発生する。"],["ビード表面に形成されるくぼみ状のピットの発生原因は、ブローホールとは異なる。","スラグ巻込みは前層の残留スラグ、あるいは溶接金属中に生じたFe、Mn、Siなどの酸化物や窒化物が浮上しないで溶接金属中に分布する場合に発生する。","アンダカットはアークあるいは溶湯の流れで母材が掘られ、溶接金属が満たされない状態で溶接止端に沿って球状の生じたものをいう。","オーバーラップは、溶接金属が重力によって下に垂れ下がったものをいう。"],"スラグ巻込みは非金属物質が溶接金属中に残る欠陥であり、溶融池からの浮上不足や前層スラグの除去不足などで発生する。酸化物・窒化物などが介在物として残留し、形状は必ずしも球状ではなく、細長い形や不規則形状となることもある。\n出典: 1.5.28",["溶接","溶接部の欠陥"]],["次の文は、溶接部の欠陥について述べたものである。正しいものを選べ。",["アークストライクはビード外の目立つ切欠きとなり、かつ、このくぼみの部分は急熱・急冷されてぜい化しており、割れが発生したり、割れ発生の起点となる可能性がある。"],["融合不良は、本来完全に溶け込まなければならないルート部に溶け込まない部分があることをいう。","ビード下割れの発生原因としては、板厚方向の引張応力、材料中の非金属介在物、ひずみ時効、水素ぜい化などがあげられる。","アークストライクはビード外の目立つ切欠きとなり、かつ、このくぼみの部分は急熱・急冷されてぜい化しており、割れが発生したり、割れ発生の起点となる可能性がある。","ラメラテアはボンドに沿って熱影響部に発生する割れで、拡散性水素、組織の硬化や拘束力などが原因となって発生する。"],"アークストライクはビード外に生じたアーク痕で、局所的な急熱・急冷によって硬化部や微小割れを生じ、応力集中源となり得る。施工中に不用意なアーク発生を避け、発生した場合は適切な方法で除去・確認する必要がある。アンダカットやオーバーラップとは異なる欠陥である。\n出典: 1.5.29",["溶接","溶接部の欠陥"]],["次の文は、溶接欠陥の補修について述べたものである。誤っているものを選べ。",["補修溶接は局所的な溶接であり、拘束が小さいなど本溶接より条件が良いため、本溶接ほど注意を払わなくてもよい。"],["補修は熱影響部のぜい化を防止するために、特に高張力鋼の場合には一回に止めるようにすべきである。","補修溶接は局所的な溶接であり、拘束が小さいなど本溶接より条件が良いため、本溶接ほど注意を払わなくてもよい。","高張力鋼の補修溶接は、十分乾燥させた低水素系溶接棒を使用し、開洗面の油、水分、さびなどを除去して乾燥した雰囲気の中で行う。","溶接長が短い場合が多いため、アークの開始部及び終端部をエンドタブを用いて避けるように工夫する。"],"補修溶接は局所的な短い溶接となることが多く、周囲の母材による拘束が大きく、急冷や応力集中が生じやすい。補修部は本溶接より容易とは限らず、予熱、層間温度、低水素系溶接棒の乾燥・保管、欠陥除去、始終端処理などを慎重に管理する必要がある。\n出典: 1.5.30",["溶接","溶接欠陥の補修"]],["次の文は、引張試験で得られる軟鋼の応力−ひずみ線図について述べたものである。正しいものを選べ。",["公称応力は、荷重を負荷前の断面積で除した値である。"],["公称応力は、荷重を引張試験中の断面積で除した値である。","公称応力は、荷重を負荷前の断面積で除した値である。","公称応力は、公称ひずみに対して単調に増加する。","公称応力は、2%の永久ひずみ以下で公称ひずみに比例する。"],"公称応力は、引張試験で荷重を試験前の初期断面積で除した値である。変形後の断面積を用いる真応力とは異なり、くびれが発生した後も初期断面積を基準に計算する。したがって最大荷重を初期断面積で除した値が公称引張強さとなる。\n出典: 1.6.1",["破壊・強度・試験","引張試験で得られる軟鋼の応力−ひずみ線図"]],["次の文は、引張試験で得られる応力−ひずみ線図について述べたものである。正しいものを選べ。",["公称応力―公称ひずみ線図上で、最大の応力を示す点を出引張強さという。"],["降伏点は弾性限界の応力よりも小さい。","明りょうな降伏点現れない材料では、2%の永久ひずみを生じる点として耐力を代わりに用いる。","公称応力―公称ひずみ線図上で、最大の応力を示す点を出引張強さという。","真応力―真ひずみ線図上で、最大の応力を示す点を出引張強さという。"],"公称応力―公称ひずみ線図で最大応力を示す点に対応する値が引張強さである。最大荷重点を過ぎると局部くびれが進行し、公称応力は低下する場合がある。明瞭な降伏点を示さない材料では、規定の永久ひずみを生じる応力である耐力を用いて降伏特性を評価する。\n出典: 1.6.2",["破壊・強度・試験","引張試験で得られる応力−ひずみ線図"]],["次の文は、軟鋼の引張試験について述べたものである。正しいものを選べ。",["弾性限界以下の応力では、応力とひずみは比例すると考えてよい。"],["降伏点以下の応力では伸びを生じない。","引張強さを超えると、材料は塑性変形を始める。","弾性限界以下の応力では、応力とひずみは比例すると考えてよい。","許容応力を超えると、材料は塑性変形を始める。"],"軟鋼の弾性域では、応力とひずみはおおむね比例し、フックの法則が成立する。弾性限界を超えると除荷後に残留する塑性ひずみが生じる。降伏点以下でも弾性伸びは発生するため、伸びが全く生じないという説明は誤りである。\n出典: 1.6.3",["破壊・強度・試験","軟鋼の引張試験"]],["次の文は、応力集中について述べたものである。正しいものを選べ。",["溶接部では余盛止端部を滑らかに仕上げることによって応力集中を軽減できる。"],["鋭い切欠きの場合には応力集中が生じるが、円孔のような曲率を有する場合には応力集中は生じない。","切欠きにおける最大応力と最小応力の比に応力集中係数という。","溶接部では余盛止端部を滑らかに仕上げることによって応力集中を軽減できる。","切欠き底部の曲率半径が小さいほど応力集中は小さくなる。"],"切欠きや穴、段差、溶接止端など断面形状が急変する部分では応力が局所的に増大し、応力集中が生じる。応力集中係数は、切欠き底の最大応力を公称応力で除した値である。切欠き底の曲率半径が小さく鋭いほど、一般に応力集中は大きくなる。\n出典: 1.6.4",["破壊・強度・試験","応力集中"]],["次の文は、延性材料の破壊について述べたものである。正しいものを選べ。",["延性材料の破断面は、カップ・アンド・コーン形の形態を示す。"],["延性材料の破断面は、カップ・アンド・コーン形の形態を示す。","一定応力のもとで、塑性ひずみが時間とともに増加して破壊する現象を延性破壊という。","延性破面を走査型電子顕微鏡（SEM）で観察すると、リバーパターンが認められる。","引張強さは、残留応力の影響を大きく受ける。"],"延性材料の引張破壊では、くびれを伴う大きな塑性変形の後、内部に微小空洞が発生・成長・合体して破断する。典型的な破面はカップ・アンド・コーン形を示し、SEMではディンプルが観察される。リバーパターンは典型的にはぜい性破壊のへき開破面に見られる。\n出典: 1.6.5",["破壊・強度・試験","延性材料の破壊"]],["次の文は、ぜい性破壊について述べたものである。正しいものを選べ。",["ぜい性破壊の破面を走査型電子顕微鏡（SEM）で観察するとリバーパターンが認められる。"],["高温になるほどぜい性破壊を起こしやすい。","鋼合金、アルミニウム合金、オーステナイト系ステンレス鋼などの体心立方構造をもつ材料では発生しない。","ぜい性破壊の破面を走査型電子顕微鏡（SEM）で観察するとリバーパターンが認められる。","ぜい性破壊の破面を走査型電子顕微鏡（SEM）で観察すると、ディンプルパターンが認められる。"],"ぜい性破壊は、塑性変形がほとんどないままき裂が急速に進展する破壊である。SEMではへき開面に由来するリバーパターンなどが観察される。ディンプルは微小空洞の成長・合体による延性破壊の特徴であり、ぜい性破壊の代表的模様ではない。\n出典: 1.6.6",["破壊・強度・試験","ぜい性破壊"]],["次の文は、ぜい性破壊について述べたものである。正しいものを選べ。",["ほとんど塑性変形を示さないで、瞬間的に破壊する現象をぜい性破壊という。"],["ぜい性破壊は、切欠きの存在、引張応力の存在及び腐食環境の三つの条件が揃ったときに発生する。","遷移温度が低い材料ほどぜい性破壊を起こしやすい。","吸収エネルギーが著しく大きい破壊をぜい性破壊という。","ほとんど塑性変形を示さないで、瞬間的に破壊する現象をぜい性破壊という。"],"ぜい性破壊は、低温、切欠き・き裂、引張応力、板厚方向の拘束などの条件で起こりやすくなる。遷移温度が低い材料は低温でも延性を保ちやすく、ぜい性破壊に対する抵抗性が高い。衝撃吸収エネルギーが低いことや塑性変形が小さいことがぜい性破壊の特徴である。\n出典: 1.6.7",["破壊・強度・試験","ぜい性破壊"]],["次の文は、疲労破壊について述べたものである。正しいものを選べ。",["疲労破面を走査型電子顕微鏡（SEM）で観察すると、ストライエーションが認められる。"],["繰返し応力によって破壊する現象を疲労破壊といい、引張強さより大きい応力で破壊する。","疲労破面を走査型電子顕微鏡（SEM）で観察すると、ストライエーションが認められる。","鉄鋼材料のような延性材料では疲労限界は存在しない。","繰返し数が少ない間に破壊する場合を、高サイクル疲労という。"],"疲労破壊は、繰返し応力によってき裂が発生・進展し、静的強さより低い応力でも破断に至る現象である。鉄鋼材料では一定条件下で疲労限度を示すことがあり、繰返し数が少ない領域での破壊は低サイクル疲労、多い領域は高サイクル疲労と呼ばれる。\n出典: 1.6.8",["破壊・強度・試験","疲労破壊"]],["次の文は、疲労破壊について述べたものである。誤っているものを選べ。",["疲労破壊はほとんどの場合、材料の内部から発生する。"],["繰返し応力によって破壊する現象を疲労破壊といい、通常、静的強さよりも低い応力で破壊する。","炭素鋼の疲労限界は引張強さの約1/2である。","疲労破壊はほとんどの場合、材料の内部から発生する。","繰返し数の対数を横軸に応力を縦軸にとって、破壊が生じる繰返し数と応力との関係を示した図をS-N線図という。"],"疲労破壊は繰返し荷重によって発生し、最大応力が引張強さより低くても進行する。S-N線図は縦軸に応力振幅または応力範囲、横軸に破断までの繰返し数Nをとり、通常Nは対数目盛で表す。鉄鋼の疲労限度は材料や表面状態、平均応力などで変化する。\n出典: 1.6.9",["破壊・強度・試験","疲労破壊"]],["次の文は、クリープ破壊について述べたものである。正しいものを選べ。",["高温におけるクリープ特性は、結晶粒が大きい方が良好である。"],["一定応力のもとで、塑性ひずみが時間とともに増加して破壊する現象をクリープ破壊といい、低温になるほど起こりやすい。","一定応力のもとで、ほとんどひずみを生じないで破壊する現象をクリープ破壊という。","高温におけるクリープ特性は、結晶粒が大きい方が良好である。","クリープ破断面ではストライエーションが観察される。"],"クリープ破壊は、高温で一定応力を受け続ける材料が時間とともに変形し、最終的に破断する現象である。温度が高いほど、また応力が大きいほど一般にクリープ速度は増加する。破面には粒界空洞や粒界割れなどが現れることがあり、疲労破壊に特徴的なストライエーションとは区別される。\n出典: 1.6.10",["破壊・強度・試験","クリープ破壊"]],["次の文は、鉄鋼材料のクリープ現象について述べたものである。正しいものを選べ。",["一般に、レプリカ法で金属組織を顕微鏡観察することによってその進展状況を評価できる。"],["低合金鋼に特有の現象で、ステンレス鋼や高張力鋼で生じることはない。","一般に、レプリカ法で金属組織を顕微鏡観察することによってその進展状況を評価できる。","温度、応力等の運転条件が分かれば、材料の種類に関係なく寿命を評価できる。","時間と変形量は比例関係にあることから、材料の寿命が評価できる。"],"クリープとは、一定の応力を受ける材料が、高温環境で時間の経過とともに徐々に塑性変形する現象である。変形が進むと、粒界の空洞や微小き裂などの損傷が生じ、最終的には破断に至る。レプリカ法は、部材表面の金属組織を転写して採取し、顕微鏡で観察する方法であり、運転中の部材を切断せずにクリープ損傷の程度や進展状況を調べるのに用いられる。したがって(b)が正しい。クリープは低合金鋼だけに起こる現象ではなく、温度・応力だけでなく材料特性や組織、使用履歴も寿命評価に関係する。また、クリープ変形は時間に対して単純な比例関係にはならず、一般に初期・定常・加速の各段階を示すことがある。\n出典: 1.6.11",["破壊・強度・試験","鉄鋼材料のクリープ現象"]],["次の文は、応力腐食割れ（SCC）について述べたものである。正しいものを選べ。",["SCCの発生が懸念される場合には、その対策として二相ステンレス鋼が用いられることがある。"],["腐食と静的引張の複合効果で発生する延性破壊である。","割れは、結晶粒界のみを伝播する。","オーステナイト系ステンレス鋼は耐食性が良いため、SCCが発生することはない。","SCCの発生が懸念される場合には、その対策として二相ステンレス鋼が用いられることがある。"],"応力腐食割れ（SCC）は、特定の腐食環境、引張応力、材料の組合せによって発生する割れである。必ずしも延性破壊ではなく、粒界割れと粒内割れの両方があり得る。オーステナイト系ステンレス鋼も、塩化物環境など特定条件ではSCCを生じる。二相ステンレス鋼はオーステナイト相とフェライト相を併せ持ち、一般に塩化物環境でのSCC抵抗性が高い材料があるため、対策材料として選定されることがある。ただし、環境や応力条件によって適否は異なる。以上より(d)が正しい。\n出典: 1.6.12",["破壊・強度・試験","応力腐食割れ（SCC）"]],["次の文は、応力腐食割れ（SCC）について述べたものである。正しいものを選べ。",["SCCを防止するために、表面に圧縮の残留応力を付加する場合がある。"],["SCCは粒界腐食が原因であり、必ず結晶粒界に沿って割れが発生する。","SCCを防止するために、表面に圧縮の残留応力を付加する場合がある。","SCCは主に溶接金属内から発生し、母材に進展することはまれである。","オーステナイト系ステンレス鋼を溶接する場合は、溶接金属にフェライトを含むようにするが、これはSCCを防止するためである。"],"SCCの発生には引張応力が関与するため、表面にショットピーニングなどで圧縮残留応力を導入すると、表面近傍の引張応力を相殺・低減し、き裂の発生を抑制できる場合がある。したがって(b)が正しい。SCCは粒界だけでなく粒内を進展する場合もあり、必ず粒界に沿うわけではない。また、溶接部だけでなく母材にも発生し得る。溶接金属中のフェライト量を調整することは主に高温割れ等への対策として行われるもので、オーステナイト系ステンレス鋼のSCCを一般的に防止する目的と説明するのは適切でない。\n出典: 1.6.13",["破壊・強度・試験","応力腐食割れ（SCC）"]],["次の文は、衝撃試験について述べたものである。正しいものを選べ。",["衝撃試験で吸収エネルギーが小さくなると、破断面のぜい性破面率が多くなる。"],["衝撃試験は、材料の高温強さを調べる目的で行われる。","衝撃試験で吸収エネルギーが大きい場合、その材料はぜい化していると判断される。","一般に、衝撃試験における吸収エネルギーの値が設計基準として用いられる。","衝撃試験で吸収エネルギーが小さくなると、破断面のぜい性破面率が多くなる。"],"シャルピー衝撃試験などでは、試験片を破断させるために吸収されたエネルギーを測定する。一般に、吸収エネルギーが大きいほど材料は塑性変形を伴って破断しやすく、延性に富む。反対に吸収エネルギーが小さい場合は、塑性変形が少ないぜい性的な破壊となり、破断面に占めるぜい性破面率が大きくなる。したがって(d)が正しい。なお、吸収エネルギーは試験温度によって変化し、遷移温度付近では急激に変化する。\n出典: 1.6.14",["破壊・強度・試験","衝撃試験"]],["次の文は、衝撃試験で求められる遷移温度について述べたものである。正しいものを選べ。",["遷移温度が低いほどぜい性破壊を起こしにくい。"],["フェライト系の鉄鋼材料の場合、ある温度で急にもろくなり、吸収エネルギーが増大する。この温度を遷移温度という。","鉄鋼材料の結晶粒が粗大なほど、遷移温度は低下する。","遷移温度が低いほどぜい性破壊を起こしにくい。","遷移温度より高い温度で衝撃試験を実施した場合にぜい性破壊を起こす。"],"遷移温度は、温度低下に伴って材料の破壊挙動が延性からぜい性へ移る温度域を表す指標である。遷移温度が低い材料は、より低温まで高い吸収エネルギーや延性を保ちやすく、通常の使用温度範囲でぜい性破壊を起こしにくい。したがって(c)が正しい。遷移温度は評価方法（吸収エネルギー、破面率など）によって定義が異なるため、数値を比較するときは試験方法・判定基準をそろえる必要がある。\n出典: 1.6.15",["破壊・強度・試験","衝撃試験で求められる遷移温度"]],["次の文は、構造材料の設計について述べたものである。正しいものを選べ。",["基準強さと許容応力との比を安全率といい、基準強さとしては材料の使用条件を考慮して、引張応力、降伏点、疲労限界などが選定される。"],["降伏点を基準応力とする場合は、降伏比が高い材料を用いる方が安全である。","繰返し荷重が加わる材料では、引張強さを基準応力とした設計が行われる。","一般に、その部材にきずが存在する場合の応力集中係数が、安全率として用いられる。","基準強さと許容応力との比を安全率といい、基準強さとしては材料の使用条件を考慮して、引張応力、降伏点、疲労限界などが選定される。"],"安全率は、基準強さを許容応力で除した比であり、材料強度に対して設計上どの程度の余裕を持たせているかを示す。基準強さには、荷重の性質や破損形態、使用温度・環境などに応じて、引張強さ、降伏点、疲労限度などが選ばれる。例えば、塑性変形を避けたい設計では降伏点、静的な破断を防ぎたい設計では引張強さ、繰返し荷重を受ける設計では疲労限度が基準となり得る。したがって(d)が正しい。許容応力は基準強さを安全率等で割って定める考え方であり、基準強さと許容応力を逆にしないこと。\n出典: 1.6.16",["金属の特性・組織","構造材料の設計"]],["次の文は、溶接部の残留応力が及ぼす影響について述べたものである。正しいものを選べ。",["溶接部の引張残留応力は、ぜい性破壊、疲労破壊、応力腐食割れなどの原因となる。"],["溶接部の引張残留応力は、ぜい性破壊、疲労破壊、応力腐食割れなどの原因となる。","溶接部に生じる残留応力によって、低温割れが発生することがある。クレータ割れはその一例である。","圧縮の残留応力が存在すると、応力腐食割れが生じやすい。","溶接による変形が大きい場合は、それに伴う残留応力も大きいと考えてよい。"],"溶接では局部的な加熱と冷却によって不均一な熱膨張・収縮が生じ、溶接部やその周辺に残留応力が発生する。特に引張残留応力は、外力による引張応力に重なってき裂先端の応力状態を厳しくし、ぜい性破壊の発生、疲労き裂の進展、腐食環境下でのSCCを助長する要因となる。したがって(a)が正しい。残留応力は外力が作用していない状態でも存在し得るため、溶接施工管理や必要に応じた応力除去処理が重要となる。\n出典: 1.6.17",["溶接","溶接部の残留応力が及ぼす影響"]],["次の文は、疲労試験で得られるS-N線図について述べたものである。正しいものを選べ。",["S-N線図の横軸は、応力の繰返し数を対数で表したものである。"],["応力と繰返し数の関係を表すグラフで、一般に、応力と繰返し数はほぼ反比例する。","材料によっては、無限に繰返し応力を加えても破断しない場合がある。このときの最大応力を最大疲労応力という。","S-N線図の横軸は、応力の繰返し数を対数で表したものである。","S-N線図の縦軸は、一般に、繰返し応力の対数値で表されている。"],"S-N線図は、疲労試験で得られた応力（通常は応力振幅または応力範囲）と、破断までの繰返し数Nとの関係を示す。一般に縦軸に応力、横軸に繰返し数Nをとり、Nは広い範囲にわたるため対数目盛で表示する。したがって(c)が正しい。応力が大きいほど一般に破断までの繰返し数は少なくなり、応力を下げると疲労寿命は長くなる傾向がある。材料によっては、ある繰返し数以上で疲労限度に相当する挙動を示す。\n出典: 1.6.18",["破壊・強度・試験","疲労試験で得られるS-N線図"]],["次の文は、疲労破壊について述べたものである。誤っているものを選べ。",["疲労割れは、多くの場合、材料内部から発生する。"],["切欠きが存在すると、材料の疲労強さは低下する。","疲労割れは、多くの場合、材料内部から発生する。","溶接部では疲労割れの発生を防止するために、止端部を滑らかに仕上げると効果的である。","疲労割れの進展速度は、破壊力学の応力拡大係数を用いて表すことができる。"],"この設問は「誤っているもの」を選ぶ問題である。疲労き裂は、多くの場合、表面または表面近傍の傷、切欠き、腐食孔など応力集中が生じる位置から発生する。そのため「多くの場合、材料内部から発生する」とする(b)は誤りである。疲労破壊は、繰返し応力によってき裂が少しずつ進展し、残った断面が最終破断する現象であり、最大応力が静的強度より低くても発生し得る。なお、介在物などを起点として材料内部から疲労き裂が発生する例もあるため、「内部からは発生しない」という意味ではない。\n出典: 1.6.19",["破壊・強度・試験","疲労破壊"]],["次の文は、オーステナイト系ステンレス鋼について述べたものである。正しいものを選べ。",["炭素鋼と比べると高温での引張強さが大きい。"],["低温になると衝撃値が減少する遷移現象が起こる。","炭素鋼と比べると高温での引張強さが大きい。","ニッケルが含まれていることによって、硬さの増大がはかられている。","クロムが含まれていることによって、低温ぜい性が改善されている。"],"オーステナイト系ステンレス鋼は、一般に高温での強度保持性や耐酸化性に優れ、炭素鋼と比較して高温域で引張強さが大きい場合がある。このため高温機器・配管などに使用される。したがって(b)が正しい。ただし、強度の大小は鋼種、温度、熱処理・加工状態によって変わるため、設計では対象温度における規格値や許容応力を確認する必要がある。また、オーステナイト系は一般に焼入れ硬化しにくく、加工硬化しやすいという特徴も持つ。\n出典: 1.6.20",["金属の特性・組織","オーステナイト系ステンレス鋼"]],["次の文は、破壊力学について述べたものである。正しいものを選べ。",["破壊モード（変形の種類）は、き裂面と応力の方向の関係で決定され、モードIの開口形の場合が最も破壊を起こしやすい。"],["き裂に力がかかったときのき裂の進展は、き裂の大きさと応力の大きさとで決定され、その方向には依存しない。","破壊モード（変形の種類）は、き裂の方向と応力の大きさで決定される。","き裂先端が非常鋭い場合は、応力集中係数が無限大となるため、破壊力学が適用できない。","破壊モード（変形の種類）は、き裂面と応力の方向の関係で決定され、モードIの開口形の場合が最も破壊を起こしやすい。"],"破壊モードは、き裂面に対する荷重・変位の向きによって分類される。モードIはき裂面に垂直な引張力によってき裂面が開く「開口形」、モードIIはき裂面内で面に平行なせん断による「面内せん断形」、モードIIIはき裂前縁に平行なせん断による「面外せん断形」である。一般的な構造物ではモードIの開口形が生じやすく、き裂進展を促しやすい代表的なモードとして扱われる。したがって(d)が正しい。ただし、実際の破壊の起こりやすさは材料、形状、荷重、拘束条件などにも左右される。\n出典: 1.6.21",["破壊・強度・試験","破壊力学"]],["次の文は、線形破壊力学における応力拡大係数について述べたものである。正しいものを選べ。",["割れ先端近傍の応力分布とその大きさを表すパラメータである。"],["割れ先端近傍の応力分布とその大きさを表すパラメータである。","応力拡大係数が平面ひずみ破壊靭性値を超えると材料は降伏する。","き裂が存在する部分で応力が拡大する割合をいう。","き裂部の最大応力と公称応力の比をいう。"],"応力拡大係数Kは、き裂先端近傍に生じる弾性応力場の強さを表すパラメータである。き裂長さ、作用応力、部材形状などの影響をまとめて表し、き裂先端の応力分布を評価する際に用いられる。したがって(a)が正しい。モードIでは通常KIと表記し、単位はMPa√mなどである。Kが大きいほど、き裂先端の応力場は厳しくなる。なお、応力拡大係数はき裂先端の実際の一点の応力値そのものではなく、線形弾性破壊力学に基づく応力場の強さを示す量である。\n出典: 1.6.22",["破壊・強度・試験","線形破壊力学における応力拡大係数"]],["次の文は、線形破壊力学におけるき裂の進展の条件について述べたものである。正しいものを選べ。",["応力拡大係数が破壊靭性値を超えると、き裂が進展する。"],["応力拡大係数が破壊靭性値を超えると、き裂が進展する。","破壊靭性値が応力拡大係数を超えると、き裂が進展する。","き裂先端の応力集中係数が限界応力集中係数より大きくなると、き裂が進展する。","応力が大きくなり、き裂先端における最大応力が破壊靭性値を超えると、き裂が進展する。"],"線形弾性破壊力学では、き裂先端の応力状態を応力拡大係数Kで評価し、材料がき裂進展に抵抗する限界値を破壊靭性値KICなどで表す。モードIの条件で、適用条件を満たす場合にKIがKICに達すると不安定破壊に至る可能性があるため、設問の趣旨として(a)が正しい。厳密には「Kが破壊靭性値を超えると」とだけ覚えるのではなく、モード、板厚・拘束状態、温度、材料の靭性などの適用条件を確認する。KICは平面ひずみ状態で測定されるモードI破壊靭性値である。\n出典: 1.6.23",["破壊・強度・試験","線形破壊力学におけるき裂の進展の条件"]],["次の文は、フラクトグラフィーについて述べたものである。正しいものを選べ。",["疲労破面を走査型電子顕微鏡（SEM）で観察すると、ストライエーションが認められる。"],["延性破面を走査型電子顕微鏡（SEM）で観察すると、リバーパターンが認められる。","疲労破面を走査型電子顕微鏡（SEM）で観察すると、ストライエーションが認められる。","ぜい性破面を走査型電子顕微鏡（SEM）で観察すると、ディンプルパターンが認められる。","クリープ破面を走査型電子顕微鏡（SEM）で観察すると、貝殻模様が認められる。"],"フラクトグラフィーは、破面の形態を観察して破壊原因や破壊過程を推定する手法である。金属材料の疲労破面を走査型電子顕微鏡（SEM）で観察すると、き裂が繰返し荷重によって進展した痕跡としてストライエーション（疲労条痕）が認められることがある。ストライエーションの間隔は、条件によってはき裂進展量と関連づけて評価できる。したがって(b)が正しい。ただし、すべての疲労破面で明瞭に観察できるわけではなく、材料や荷重条件、環境などに左右される。\n出典: 1.6.24",["破壊・強度・試験","フラクトグラフィー"]],["次の文は、破壊靭性値について述べたものである。正しいものを選べ。",["き裂が進展し始めるときの応力拡大係数を、破壊靭性値という。"],["割れ先端近傍の応力分布とその大きさを表すパラメータを、破壊靭性値という。","き裂が進展し始めるときの応力拡大係数を、破壊靭性値という。","応力拡大係数が平面ひずみ破壊靭性値を超えると、材料は降伏する。","破壊靭性値は、部材の材質が変わっても変化しない。"],"破壊靭性値は、材料がき裂の進展にどの程度抵抗できるかを示す指標であり、線形弾性破壊力学では、き裂が不安定に進展し始める限界の応力拡大係数として表される。したがって(b)が正しい。モードIの平面ひずみ破壊靭性値はKICと表記され、材料固有値として扱うには板厚や試験片寸法などの規格上の条件を満たす必要がある。応力拡大係数Kは荷重・き裂寸法・形状に応じて変わる値であり、破壊靭性値KICは材料側の抵抗値である、という違いを区別する。\n出典: 1.6.25",["破壊・強度・試験","破壊靭性値"]]];
+var LEVELS = ["未解答","苦手","うろ覚え","覚えた","完璧"];
+var LEVEL_COLORS = ["#eceff1","#bbdefb","#2196f3","#1565c0","#0d47a1"];
+var FOLDER_COLORS = ["#2196f3","#4caf50","#009688","#e91e63","#fdd835","#fb8c00","#795548","#8e24aa","#78909c"];
+var LS_KEY = "anki-html-v1";
+var uidSeq = 1;
+function uid(p){ return p + Date.now().toString(36) + (uidSeq++).toString(36) + Math.floor(Math.random()*1e6).toString(36); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+function shuffle(a){ var o=a.slice(); for(var i=o.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=o[i];o[i]=o[j];o[j]=t; } return o; }
+function label(i){ return "("+String.fromCharCode(97+i)+")"; }
+function fmtClock(sec){ sec=Math.max(0,Math.floor(sec)); var m=Math.floor(sec/60),s=sec%60; return (m<10?"0":"")+m+":"+(s<10?"0":"")+s; }
+function fmtDur(sec){ sec=Math.max(0,Math.round(sec)); var m=Math.floor(sec/60),s=sec%60; return m===0?s+"秒":(s===0?m+"分":m+"分"+s+"秒"); }
+function fmtDate(ts){ var d=new Date(ts); return d.getFullYear()+"/"+(d.getMonth()+1)+"/"+d.getDate(); }
+
+/* ===== 状態 (localStorage) ===== */
+function seedState(){
+  var bid = uid("b");
+  return { v:1, folders:[], workbooks:[{id:bid,name:"金属材料",description:"",folderId:null,createdAt:Date.now(),updatedAt:Date.now()}],
+    questions: SEED.map(function(q){ return {id:uid("q"),workbookId:bid,type:"select",question:q[0],answers:q[1],choices:q[2],explanation:q[3],tags:q[4],points:1,level:0,favorite:false,attempts:0,correct:0}; }),
+    history:[], exams:[], settings:{shuffle:false} };
+}
+var storageOK = true;
+try{ localStorage.setItem("__anki_probe__","1"); localStorage.removeItem("__anki_probe__"); }
+catch(e){ storageOK=false; }
+function loadState(){
+  try{
+    var raw = storageOK ? localStorage.getItem(LS_KEY) : null;
+    if(raw){ var s=JSON.parse(raw); if(s && s.workbooks && s.questions){
+      return normalizeState(s); } }
+  }catch(e){ storageOK=false; }
+  var s2 = seedState(); saveState(s2); return s2;
+}
+function saveState(s){
+  if(!storageOK)return; /* 保存不可環境ではメモリ内のみで動作（設定からJSON退避が可能） */
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(s||state)); }
+  catch(e){ storageOK=false; toast("この環境では自動保存ができません。設定画面からJSONでデータを退避してください"); }
+}
+function normalizeState(s){
+  s.folders=s.folders||[]; s.history=s.history||[]; s.exams=s.exams||[]; s.settings=s.settings||{shuffle:false};
+  s.folders.forEach(function(f){ if(f.parentId===undefined)f.parentId=null; if(!f.color)f.color="#2196f3"; if(!f.createdAt)f.createdAt=Date.now(); if(!f.updatedAt)f.updatedAt=f.createdAt; });
+  s.workbooks.forEach(function(b){ if(b.description===undefined)b.description=""; if(!b.createdAt)b.createdAt=Date.now(); if(!b.updatedAt)b.updatedAt=b.createdAt; });
+  s.questions.forEach(function(q){ if(!q.points)q.points=1; if(!q.tags)q.tags=[]; if(!q.choices)q.choices=[]; if(q.level===undefined)q.level=0; if(q.attempts===undefined)q.attempts=0; if(q.correct===undefined)q.correct=0; });
+  return s;
+}
+var state = loadState();
+function book(id){ return state.workbooks.filter(function(b){return b.id===id;})[0]||null; }
+function folder(id){ return state.folders.filter(function(f){return f.id===id;})[0]||null; }
+function bookQs(id){ return state.questions.filter(function(q){return q.workbookId===id;}); }
+function qById(id){ return state.questions.filter(function(q){return q.id===id;})[0]||null; }
+function counts(qs){ var c=[0,0,0,0,0]; qs.forEach(function(q){c[q.level]++;}); return c; }
+function isHard(q){ return q.attempts>0 && (q.level===1||q.level===2||(q.attempts>0&&q.correct/q.attempts<0.5)); }
+function recordAnswer(q, correct, given, mode){
+  var first = q.attempts===0;
+  if(first && q.level===0) q.level = correct?2:1;
+  else q.level = correct?Math.min(4,q.level+1):Math.max(0,q.level-1);
+  q.attempts++; if(correct) q.correct++;
+  state.history.push({id:uid("h"),qid:q.id,workbookId:q.workbookId,correct:!!correct,given:given||"",mode:mode,at:Date.now()});
+  saveState();
+}
+/* ===== UI状態 ===== */
+var ui = { view:"home", folderId:null, bookId:null, tab:"list", rightMode:"edit", formTab:"manual",
+  search:"", searchOpen:false, filterOpen:false, filterLevel:-1, favOnly:false, qSort:"number",
+  donutMode:"count", selectedQid:null, checkedQ:{}, homeSel:{}, homeSort:"name", page:0, pageSize:25 };
+function folderPath(id){ var chain=[], seen={}, cur=id?folder(id):null;
+  while(cur && !seen[cur.id]){ seen[cur.id]=1; chain.unshift(cur); cur=cur.parentId?folder(cur.parentId):null; }
+  return chain; }
+function touchBook(id){ var b=book(id); if(b)b.updatedAt=Date.now(); }
+function scrollRightPane(){ if(window.innerWidth<1024){ var el=document.getElementById("rightPane");
+  if(el)setTimeout(function(){el.scrollIntoView({behavior:"smooth",block:"start"});},30); } }
+/* アイコン（インラインSVG、外部依存なし） */
+var ICON_PATHS={
+  home:'<path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22v-8h6v8"/>',
+  chart:'<path d="M3 3v18h18"/><path d="M8 17v-6M13 17V7M18 17v-9"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.01a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55h.01a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.01a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  dots:'<circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none"/>',
+  star:'<path d="m12 3 2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 17l-5.4 2.8 1.1-6.1L3.2 9.4l6.1-.8z"/>',
+  play:'<path d="M6 4.5v15l13-7.5z" fill="currentColor" stroke="none"/>',
+  timer:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/>',
+  sort:'<path d="M4 6h13M4 12h9M4 18h5"/><path d="m17 15 3 3 3-3" transform="translate(-3 0)"/>',
+  filter:'<path d="M4 5h16M7 12h10M10 19h4"/>',
+  x:'<path d="M18 6 6 18M6 6l12 12"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  chevL:'<path d="m14 6-6 6 6 6"/>',
+  chevR:'<path d="m10 6 6 6-6 6"/>',
+  upload:'<path d="M12 16V4m0 0 4 4m-4-4L8 8"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',
+  download:'<path d="M12 4v12m0 0 4-4m-4 4-4-4"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',
+  pencil:'<path d="M17 3a2.8 2.8 0 1 1 4 4L8 20l-5 1 1-5z"/>',
+  trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M10 11v6M14 11v6"/>',
+  move:'<path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/>',
+  rotate:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+  notebook:'<path d="M5 3h13a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H5z"/><path d="M9 3v18M13 8h3M13 12h3"/>',
+  list:'<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+  percent:'<path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.6"/><circle cx="17" cy="17" r="2.6"/>'
+};
+function icon(name,size){ size=size||19;
+  return '<svg class="ic" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(ICON_PATHS[name]||"")+'</svg>'; }
+function folderIcon(color,size){ size=size||22;
+  return '<svg class="ic" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="'+esc(color||"#2196f3")+'"/></svg>'; }
+function bookIcon(size){ size=size||22;
+  return '<svg class="ic" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="rgba(33,150,243,.28)" stroke="#2196f3" stroke-width="1.7"/><path d="M14 2v5h5M8.5 13h7M8.5 17h7" fill="none" stroke="#2196f3" stroke-width="1.7" stroke-linecap="round"/></svg>'; }
+var practiceSetup = null, session = null, practiceResult = null;
+var examSetup = null, exam = null, examResult = null, examTimer = null;
+var importTarget = null; /* {bookId} or {newBook:true} */
+
+function donut(c, size, centerText){
+  var total=c.reduce(function(a,b){return a+b;},0);
+  var sw=Math.max(4,Math.round(size*0.15)), r=size/2-sw/2-1, circ=2*Math.PI*r, off=0, segs="";
+  if(total===0){ segs='<circle cx="'+size/2+'" cy="'+size/2+'" r="'+r+'" fill="none" stroke="#2a2f35" stroke-width="'+sw+'"/>'; }
+  else c.forEach(function(n,i){ if(!n)return; var len=circ*n/total;
+    segs+='<circle cx="'+size/2+'" cy="'+size/2+'" r="'+r+'" fill="none" stroke="'+LEVEL_COLORS[i]+'" stroke-width="'+sw+'" stroke-dasharray="'+Math.max(0,len-1)+' '+(circ-len+1)+'" stroke-dashoffset="'+(-off)+'" transform="rotate(-90 '+size/2+' '+size/2+')"/>';
+    off+=len; });
+  var txt = centerText?'<text x="50%" y="52%" text-anchor="middle" dominant-baseline="middle" fill="#e8eaed" font-size="'+Math.round(size*0.22)+'" font-weight="700">'+esc(centerText)+'</text>':"";
+  return '<svg class="donut" width="'+size+'" height="'+size+'" viewBox="0 0 '+size+' '+size+'" role="img" aria-label="記憶度分布">'+segs+txt+'</svg>';
+}
+function legendHtml(c, mode){
+  var total=c.reduce(function(a,b){return a+b;},0);
+  return '<div class="legend">'+[4,3,2,1,0].map(function(i){
+    var v = mode==="percent" ? (total?Math.round(c[i]/total*100):0)+"%" : c[i]+"問";
+    return '<div class="item"><span class="lab"><span class="dot" style="background:'+LEVEL_COLORS[i]+'"></span>'+LEVELS[i]+'</span><div class="val">'+v+'</div></div>';
+  }).join("")+'</div>';
+}
+function toast(msg){
+  var old=document.querySelector(".toast"); if(old)old.remove();
+  var t=document.createElement("div"); t.className="toast"; t.textContent=msg; document.body.appendChild(t);
+  setTimeout(function(){ t.remove(); }, 3400);
+}
+function closeLayer(){ document.getElementById("layer").innerHTML=""; }
+function openModal(html){
+  document.getElementById("layer").innerHTML='<div class="overlay" data-act="overlay"><div class="modal" role="dialog" aria-modal="true">'+html+'</div></div>';
+  var f=document.querySelector(".modal input,.modal textarea,.modal select"); if(f) setTimeout(function(){try{f.focus();}catch(e){}},50);
+}
+function confirmDlg(title, body, okLabel, onOk, danger){
+  window.__confirmOk = onOk;
+  openModal('<h2>'+esc(title)+'</h2><p style="white-space:pre-wrap">'+esc(body)+'</p><div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" data-act="close-modal">キャンセル</button><button class="btn '+(danger?"danger":"primary")+'" data-act="confirm-ok">'+esc(okLabel)+'</button></div>');
+}
+/* メニュー: 画面下端では上方向に開き、左右はみ出しを補正 */
+function openMenu(btn, items){
+  closeMenu();
+  var m=document.createElement("div"); m.className="menu"; m.id="popupMenu";
+  m.innerHTML=items.map(function(it){
+    if(it.sep) return '<div class="sep"></div>';
+    return '<button data-menu-act="'+esc(it.act)+'" data-arg="'+esc(it.arg||"")+'" class="'+(it.danger?"danger":"")+'" '+(it.disabled?"disabled":"")+'>'+(it.icon?icon(it.icon,17):"")+esc(it.label)+'</button>';
+  }).join("");
+  document.body.appendChild(m);
+  var r=btn.getBoundingClientRect(), mw=m.offsetWidth, mh=m.offsetHeight;
+  var x=Math.min(Math.max(8, r.right-mw), window.innerWidth-mw-8);
+  var y=r.bottom+6;
+  if(y+mh>window.innerHeight-8) y=Math.max(8, r.top-mh-6);
+  m.style.left=x+"px"; m.style.top=y+"px";
+}
+function closeMenu(){ var m=document.getElementById("popupMenu"); if(m)m.remove(); }
+
+/* ===== ホーム ===== */
+function homeRows(){
+  var folders=state.folders.filter(function(f){return (f.parentId||null)===(ui.folderId||null);});
+  var books=state.workbooks.filter(function(b){return (b.folderId||null)===(ui.folderId||null)||(ui.folderId===null&&b.folderId&&!folder(b.folderId));});
+  function byName(a,b){return a.name.localeCompare(b.name,"ja");}
+  function byUpd(a,b){return (b.updatedAt||b.createdAt||0)-(a.updatedAt||a.createdAt||0);}
+  var cmp=ui.homeSort==="updated"?byUpd:byName;
+  folders.sort(cmp); books.sort(cmp);
+  return folders.map(function(f){return {kind:"folder",f:f};}).concat(books.map(function(b){return {kind:"book",b:b};}));
+}
+function viewHome(){
+  if(ui.folderId&&!folder(ui.folderId))ui.folderId=null;
+  var chain=folderPath(ui.folderId);
+  var rows=homeRows();
+  var pageCount=Math.max(1,Math.ceil(rows.length/ui.pageSize));
+  if(ui.page>=pageCount)ui.page=pageCount-1; if(ui.page<0)ui.page=0;
+  var pageRows=rows.slice(ui.page*ui.pageSize,(ui.page+1)*ui.pageSize);
+  var selKeys=Object.keys(ui.homeSel).filter(function(k){return ui.homeSel[k];});
+  var selBooks=selKeys.filter(function(k){return k.indexOf("book-")===0;});
+  var h='<div class="panel"><div class="list-head"><nav class="breadcrumb" aria-label="パンくず">'
+    +'<button data-act="open-folder" data-arg="" data-drop-home="1" class="'+(ui.folderId?"":"cur")+'">ホーム</button>'
+    +chain.map(function(f,i){return '<span class="sep">/</span><button data-act="open-folder" data-arg="'+f.id+'" class="'+(i===chain.length-1?"cur":"")+'">'+esc(f.name)+'</button>';}).join("")
+    +'</nav>'
+    +'<button class="iconbtn" data-act="home-sort-menu" aria-label="並び替え" title="並び替え">'+icon("sort",19)+'</button>'
+    +'<button class="btn primary" data-act="add-menu">'+icon("plus",16)+'追加</button></div>';
+  if(!storageOK)h+='<div class="notice" style="margin:12px 16px">この環境では自動保存が使えません。学習データは画面を開いている間だけ保持されます。設定画面からJSONで退避・復元できます。</div>';
+  if(selKeys.length){
+    h+='<div class="bulkbar"><span><strong>'+selKeys.length+'件</strong>を選択中</span>'
+      +(selBooks.length?'<button class="btn" data-act="bulk-move">'+icon("move",15)+'フォルダへ移動</button>':"")
+      +'<button class="btn danger" data-act="bulk-delete">'+icon("trash",15)+'削除</button>'
+      +'<button class="btn" data-act="bulk-clear">選択を解除</button></div>';
+  }
+  if(!rows.length){
+    h+='<div class="empty">'+folderIcon("#3a4149",40)
+      +(ui.folderId?'このフォルダは空です。「＋追加」からフォルダや問題集を作成できます。':'まだ何もありません。「＋追加」からフォルダや問題集を作成してください。')+'</div>';
+  }
+  h+=pageRows.map(function(row){
+    if(row.kind==="folder"){ var f=row.f;
+      var nBooks=state.workbooks.filter(function(b){return b.folderId===f.id;}).length;
+      var nSub=state.folders.filter(function(x){return x.parentId===f.id;}).length;
+      var key="folder-"+f.id;
+      return '<div class="lrow'+(ui.homeSel[key]?" selected":"")+'" data-drop-folder="'+f.id+'">'
+        +'<input type="checkbox" data-change="home-check" value="'+key+'" '+(ui.homeSel[key]?"checked":"")+' aria-label="フォルダ「'+esc(f.name)+'」を選択">'
+        +'<button class="open" data-act="open-folder" data-arg="'+f.id+'" aria-label="フォルダ「'+esc(f.name)+'」を開く">'
+        +folderIcon(f.color,22)+'<span class="name">'+esc(f.name)+'<small>問題集数 '+nBooks+'</small></span>'
+        +'<span class="meta">問題集数 '+nBooks+(nSub?' ・ フォルダ '+nSub:"")+'</span>'
+        +'<span class="date">'+fmtDate(f.updatedAt||f.createdAt||Date.now())+'</span></button>'
+        +'<span class="donutslot"></span>'
+        +'<button class="iconbtn" data-act="folder-menu" data-arg="'+f.id+'" aria-label="フォルダ「'+esc(f.name)+'」のメニュー">'+icon("dots",18)+'</button></div>';
+    }
+    var b=row.b, qs=bookQs(b.id), c=counts(qs), achieved=c[3]+c[4];
+    var key2="book-"+b.id, hasProgress=c[1]+c[2]+c[3]+c[4]>0;
+    return '<div class="lrow'+(ui.homeSel[key2]?" selected":"")+'" draggable="true" data-drag-book="'+b.id+'">'
+      +'<input type="checkbox" data-change="home-check" value="'+key2+'" '+(ui.homeSel[key2]?"checked":"")+' aria-label="問題集「'+esc(b.name)+'」を選択">'
+      +'<button class="open" data-act="open-book" data-arg="'+b.id+'" aria-label="問題集「'+esc(b.name)+'」を開く">'
+      +bookIcon(22)+'<span class="name">'+esc(b.name)+'<small>達成率 '+achieved+'/'+qs.length+'</small></span>'
+      +'<span class="meta">達成率 '+achieved+'/'+qs.length+'</span>'
+      +'<span class="date">'+fmtDate(b.updatedAt||b.createdAt||Date.now())+'</span></button>'
+      +'<span class="donutslot">'+donut(c,28)+'</span>'
+      +'<button class="iconbtn" data-act="book-menu" data-arg="'+b.id+'" aria-label="問題集「'+esc(b.name)+'」のメニュー">'+icon("dots",18)+'</button></div>';
+  }).join("");
+  h+='<div class="list-foot"><label class="row" style="gap:8px">ページあたりの行数:'
+    +'<select data-change="page-size" aria-label="ページあたりの行数">'
+    +[10,25,50,100].map(function(n){return '<option value="'+n+'" '+(ui.pageSize===n?"selected":"")+'>'+n+'</option>';}).join("")
+    +'</select></label>'
+    +'<button class="iconbtn" data-act="page-prev" aria-label="前のページ" '+(ui.page===0?"disabled":"")+'>'+icon("chevL",18)+'</button>'
+    +'<button class="iconbtn" data-act="page-next" aria-label="次のページ" '+(ui.page>=pageCount-1?"disabled":"")+'>'+icon("chevR",18)+'</button>'
+    +'<span class="range">'+(rows.length===0?"0/0":(ui.page*ui.pageSize+1)+"〜"+Math.min(rows.length,(ui.page+1)*ui.pageSize)+"/"+rows.length)+'</span></div></div>'
+    +'<p class="home-note">'+icon("download",13)+'問題集の行をフォルダの行へドラッグ＆ドロップしても移動できます。</p>';
+  return h;
+}
+/* ===== 問題集詳細 ===== */
+function viewBook(){
+  var b=book(ui.bookId); if(!b){ ui.view="home"; return viewHome(); }
+  var qs=bookQs(b.id), c=counts(qs);
+  if(!ui.selectedQid||!qById(ui.selectedQid)||qById(ui.selectedQid).workbookId!==b.id)
+    ui.selectedQid=qs.length?qs[0].id:null;
+  var chain=folderPath(b.folderId);
+  var h='<div class="book-head"><nav class="breadcrumb" aria-label="パンくず">'
+    +'<button data-act="open-folder" data-arg="">ホーム</button>'
+    +chain.map(function(f){return '<span class="sep">/</span><button data-act="open-folder" data-arg="'+f.id+'">'+esc(f.name)+'</button>';}).join("")
+    +'<span class="sep">/</span><span class="cur-name">'+esc(b.name)+'</span><span class="count">'+qs.length+'問</span></nav>'
+    +'<button class="btn" data-act="exam-setup" data-arg="'+b.id+'" '+(qs.length?"":"disabled")+'>'+icon("timer",16)+'模擬試験</button>'
+    +'<button class="btn primary" data-act="practice-setup" data-arg="'+b.id+'" '+(qs.length?"":"disabled")+'>'+icon("play",15)+'解答を開始する</button>'
+    +'<button class="iconbtn" data-act="book-menu" data-arg="'+b.id+'" aria-label="問題集のメニュー">'+icon("dots",18)+'</button></div>';
+  if(b.description)h+='<p class="book-desc">'+esc(b.description)+'</p>';
+  /* 左ペイン */
+  var left='<section class="leftpane" aria-label="問題一覧と記憶度"><div class="panetabs" role="tablist">'
+    +'<button data-act="tab" data-arg="list" role="tab" aria-selected="'+(ui.tab==="list")+'" class="'+(ui.tab==="list"?"on":"")+'">問題一覧</button>'
+    +'<button data-act="tab" data-arg="mastery" role="tab" aria-selected="'+(ui.tab==="mastery")+'" class="'+(ui.tab==="mastery"?"on":"")+'">記憶度</button></div>';
+  if(ui.tab==="mastery"){
+    left+='<div class="mastery-pane"><div class="mastery-head"><h4>記憶度</h4>'
+      +'<div class="toggle2"><button data-act="donut-mode" data-arg="percent" aria-label="パーセント表示" class="'+(ui.donutMode==="percent"?"on":"")+'">'+icon("percent",15)+'</button>'
+      +'<button data-act="donut-mode" data-arg="count" aria-label="件数表示" class="'+(ui.donutMode==="count"?"on":"")+'">'+icon("list",15)+'</button></div></div>'
+      +(qs.length?'<div class="donut-big">'+donut(c,220)+'</div>'+legendHtml(c,ui.donutMode)
+        :'<div class="empty">まだ問題がありません。問題を追加すると、ここに記憶度の内訳が表示されます。</div>')
+      +'<div class="row" style="margin-top:16px"><button class="btn danger small" data-act="reset-mastery" data-arg="'+b.id+'">'+icon("rotate",14)+'理解度をリセット</button>'
+      +'<span class="sub">全問を「未解答」に戻し、解答履歴を削除します</span></div></div>';
+  } else {
+    var kw=ui.search.trim().toLowerCase();
+    var list=qs.map(function(q,i){return {q:q,num:i+1};}).filter(function(it){
+      var q=it.q;
+      if(ui.filterLevel>=0&&q.level!==ui.filterLevel)return false;
+      if(ui.favOnly&&!q.favorite)return false;
+      if(kw&&(q.question+" "+q.answers.join(" ")+" "+q.tags.join(" ")).toLowerCase().indexOf(kw)<0)return false;
+      return true;
+    });
+    if(ui.qSort==="mastery")list=list.slice().sort(function(a,b2){return a.q.level-b2.q.level||a.num-b2.num;});
+    else if(ui.qSort==="rate")list=list.slice().sort(function(a,b2){
+      var ra=a.q.attempts?a.q.correct/a.q.attempts:-1, rb=b2.q.attempts?b2.q.correct/b2.q.attempts:-1;
+      return ra-rb||a.num-b2.num;});
+    var checkedIds=Object.keys(ui.checkedQ).filter(function(k){return ui.checkedQ[k]&&qById(k)&&qById(k).workbookId===b.id;});
+    left+='<div class="qtoolbar">'
+      +'<button class="iconbtn" data-act="q-search-toggle" aria-label="問題を検索" title="検索">'+icon("search",18)+'</button>'
+      +'<button class="iconbtn" data-act="q-filter-toggle" aria-label="絞り込み" title="絞り込み">'+icon("filter",18)+'</button>'
+      +'<button class="iconbtn" data-act="q-sort-menu" aria-label="並び替え" title="並び替え">'+icon("sort",18)+'</button>'
+      +'<span class="spacer"></span>'
+      +'<button class="create'+(ui.rightMode==="create"?" on":"")+'" data-act="add-question" data-arg="'+b.id+'">'+icon("plus",14)+(ui.rightMode==="create"?"作成中":"作成")+'</button></div>';
+    if(ui.searchOpen||ui.search)
+      left+='<div class="qsearch"><input type="search" id="qSearch" placeholder="問題文・答え・タグで検索" value="'+esc(ui.search)+'" data-input="search" aria-label="問題を検索"></div>';
+    if(ui.filterOpen||ui.filterLevel>=0||ui.favOnly){
+      left+='<div class="qfilterbar"><span class="sub">記憶度:</span>'
+        +'<button class="check '+(ui.filterLevel===-1&&!ui.favOnly?"on":"")+'" data-act="filter-level" data-arg="-1">すべて '+qs.length+'</button>'
+        +[4,3,2,1,0].map(function(i){return '<button class="check '+(ui.filterLevel===i?"on":"")+'" data-act="filter-level" data-arg="'+i+'"><span class="dot" style="background:'+LEVEL_COLORS[i]+'"></span>'+LEVELS[i]+' '+c[i]+'</button>';}).join("")
+        +'<button class="check '+(ui.favOnly?"on":"")+'" data-act="filter-fav">★ お気に入り</button></div>';
+    }
+    if(checkedIds.length){
+      left+='<div class="bulkbar"><span><strong>'+checkedIds.length+'問</strong>を選択中</span>'
+        +'<button class="btn" data-act="bulk-q-fav">★ お気に入り切替</button>'
+        +'<button class="btn danger" data-act="bulk-q-delete">'+icon("trash",14)+'削除</button>'
+        +'<button class="btn" data-act="bulk-q-clear">解除</button></div>';
+    }
+    left+='<div class="qlist" id="qlist">';
+    if(!list.length)left+='<div class="empty">'+(qs.length?"条件に合う問題がありません":"まだ問題がありません。「＋作成」から追加してください。")+'</div>';
+    left+=list.map(function(it){
+      var q=it.q, sel=q.id===ui.selectedQid&&ui.rightMode==="edit";
+      return '<div class="qrow'+(sel?" sel":"")+'" data-act="select-question" data-arg="'+q.id+'" role="button" tabindex="0" aria-label="問'+it.num+'を編集">'
+        +'<input type="checkbox" data-change="q-check" value="'+q.id+'" '+(ui.checkedQ[q.id]?"checked":"")+' aria-label="問'+it.num+'を選択">'
+        +'<button class="star'+(q.favorite?" on":"")+'" data-act="toggle-fav" data-arg="'+q.id+'" aria-label="お気に入り'+(q.favorite?"を外す":"にする")+'">'
+        +'<svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="'+(q.favorite?"currentColor":"none")+'" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 17l-5.4 2.8 1.1-6.1L3.2 9.4l6.1-.8z"/></svg></button>'
+        +'<span class="num">'+it.num+'</span>'
+        +'<span class="qtext" title="'+esc(q.question)+'">'+esc(q.question)+'</span>'
+        +'<span class="dot" style="background:'+LEVEL_COLORS[q.level]+'" title="記憶度: '+LEVELS[q.level]+'"></span>'
+        +'<button class="iconbtn" data-act="q-menu" data-arg="'+q.id+'" aria-label="問'+it.num+'のメニュー">'+icon("dots",17)+'</button></div>';
+    }).join("")+'</div>';
+  }
+  left+='</section>';
+  /* 右ペイン */
+  var right;
+  if(ui.rightMode==="practice"&&practiceSetup&&practiceSetup.bookId===b.id)right=viewPracticeSetup();
+  else if(ui.rightMode==="exam"&&examSetup&&examSetup.bookId===b.id)right=viewExamSetup();
+  else if(ui.rightMode==="create")right=questionFormHtml(null,b.id);
+  else if(ui.selectedQid&&qById(ui.selectedQid))right=questionFormHtml(qById(ui.selectedQid),b.id);
+  else right=questionFormHtml(null,b.id);
+  h+='<div class="panes">'+left+'<section class="rightpane" id="rightPane">'+right+'</section></div>';
+  return h;
+}
+function questionDetailHtml(q){
+  var h='<h2>問題の詳細</h2><div class="qmeta" style="margin-bottom:8px"><span class="dot" style="background:'+LEVEL_COLORS[q.level]+'"></span><span>'+LEVELS[q.level]+'</span>'
+    +q.tags.map(function(t){return '<span class="tag">'+esc(t)+'</span>';}).join("")+'</div>'
+    +'<div class="bigq">'+esc(q.question)+'</div>';
+  if(q.choices.length){
+    h+=q.choices.map(function(ch,i){
+      var ok=q.answers.indexOf(ch)>=0;
+      return '<div class="choice '+(ok?"correct":"")+'" style="cursor:default"><span class="lab">'+label(i)+'</span><span>'+esc(ch)+(ok?'　<span class="pill good">正解</span>':"")+'</span></div>';
+    }).join("");
+  } else {
+    h+='<div class="expl"><div class="ttl">答え</div>'+esc(q.answers.join(" / "))+'</div>';
+  }
+  if(q.explanation) h+='<div class="expl"><div class="ttl">解説</div>'+esc(q.explanation)+'</div>';
+  h+='<div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" data-act="close-modal">閉じる</button>'
+    +'<button class="btn primary" data-act="edit-question" data-arg="'+q.id+'">編集</button></div>';
+  return h;
+}
+function questionFormHtml(q, bookId){
+  var isNew=!q;
+  q=q||{type:"select",question:"",answers:[""],choices:[],explanation:"",tags:[],points:1};
+  var wrong=q.choices.filter(function(c){return q.answers.indexOf(c)<0;});
+  if(isNew&&wrong.length<3)wrong=["","",""];
+  var h='<h3 class="pane-title">'+(isNew?"問題の作成":"問題の編集")+'</h3>';
+  if(isNew){
+    h+='<div class="formtabs"><button data-act="form-tab" data-arg="manual" class="'+(ui.formTab==="manual"?"on":"")+'">手動で作成</button>'
+      +'<button data-act="form-tab" data-arg="csv" class="'+(ui.formTab==="csv"?"on":"")+'">CSVから作成</button></div>';
+    if(ui.formTab==="csv"){
+      h+='<p class="sub" style="margin-top:14px">CSVファイルを取り込んで、この問題集に問題を追加します。6列形式・11列形式（列名で判定）、タブ区切り、全行が引用符で囲まれた1列CSVに対応しています。選択肢の (a)〜 記号は記号順に並べて取り込みます。</p>'
+        +'<div class="row" style="margin-top:12px"><button class="btn primary" data-act="import-book-file" data-arg="'+bookId+'">'+icon("upload",16)+'ファイルを選ぶ</button></div>'
+        +'<label class="f"><span>またはCSVテキストを貼り付け</span><textarea class="csvbox" id="importTextPane" placeholder="question,answers,wrongChoices,explanation,..."></textarea></label>'
+        +'<button class="btn primary big" data-act="import-paste-pane" data-arg="'+bookId+'">貼り付けたCSVを取り込む</button>';
+      return h;
+    }
+  } else {
+    var rate=q.attempts?Math.round(q.correct/q.attempts*100)+"%（"+q.correct+"/"+q.attempts+"）":"—";
+    h+='<div class="qdetail-meta"><span class="dot" style="background:'+LEVEL_COLORS[q.level]+'"></span><span>記憶度: '+LEVELS[q.level]+'</span><span>正答率 '+rate+'</span>'
+      +q.tags.map(function(t){return '<span class="tag">'+esc(t)+'</span>';}).join("")+'</div>';
+  }
+  h+='<form data-form="question" data-arg="'+(isNew?bookId:q.id)+'" data-new="'+(isNew?1:0)+'" id="qForm">'
+    +'<div class="formgrid"><label class="f" style="margin-bottom:0"><span>問題形式</span>'
+    +'<select name="type" data-change="q-type"><option value="select" '+(q.type==="select"?"selected":"")+'>選択</option>'
+    +'<option value="write" '+(q.type==="write"?"selected":"")+'>記述</option></select></label>'
+    +'<label class="f" style="margin-bottom:0"><span>配点</span><div class="stepper">'
+    +'<button type="button" data-act="points-dec" aria-label="配点を減らす">−</button>'
+    +'<input type="number" name="points" id="pointsInput" min="1" max="100" value="'+(q.points||1)+'" aria-label="配点">'
+    +'<button type="button" data-act="points-inc" aria-label="配点を増やす">＋</button></div></label></div>'
+    +'<label class="f"><span>問題<span class="req">必須</span></span><textarea name="question" required data-req="1">'+esc(q.question)+'</textarea></label>'
+    +'<label class="f"><span>解答<span class="req">必須</span></span><textarea name="answer" required data-req="1" style="min-height:58px">'+esc(q.answers[0]||"")+'</textarea></label>'
+    +'<div id="wrongSection" style="'+(q.type==="write"?"display:none":"")+'">'
+    +'<div class="row" style="margin:14px 0 8px"><span style="flex:1;font-size:14px;font-weight:500">不正解の選択肢<span class="req">必須</span></span>'
+    +'<button type="button" class="btn small" data-act="add-wrong">'+icon("plus",14)+'選択肢の追加</button></div>'
+    +'<div id="wrongList">'
+    +wrong.map(function(w){return wrongRowHtml(w);}).join("")
+    +'</div></div>'
+    +'<details class="adv"><summary>詳細設定（選択肢の並び・タグ）</summary>'
+    +'<p class="sub">選択肢の並びは (a)〜 の記号順です。解説が記号を参照している場合は、この順序を保ってください。空欄の場合は解答が先頭（(a)）になります。</p>'
+    +'<label class="f"><span>選択肢の並び（1行に1つ、正解も含む全選択肢）</span>'
+    +'<textarea name="choicesOrder" placeholder="(a)〜の順に1行ずつ">'+esc(q.choices.join("\n"))+'</textarea></label>'
+    +'<label class="f"><span>タグ（; 区切り。例: 分野;細目）</span><input type="text" name="tags" value="'+esc(q.tags.join(";"))+'"></label></details>'
+    +'<label class="f"><span>解説</span><textarea name="explanation" style="min-height:110px">'+esc(q.explanation)+'</textarea></label>'
+    +'<div class="savebar"><button class="btn primary big" type="submit" id="qSaveBtn">'+icon("check",16)+(isNew?"問題を追加する":"編集内容を保存する")+'</button></div>'
+    +'</form>';
+  return h;
+}
+function wrongRowHtml(w){
+  return '<div class="wrongrow"><textarea name="wrong" style="min-height:58px">'+esc(w)+'</textarea>'
+    +'<button type="button" class="iconbtn" data-act="remove-wrong" aria-label="この選択肢を削除">'+icon("x",17)+'</button></div>';
+}
+/* ===== 通常学習 ===== */
+function startPracticeSetup(bookId){
+  practiceSetup={bookId:bookId, levels:[], count:5, mode:"test", order:"random", shuffle:!!state.settings.shuffle};
+  ui.bookId=bookId; ui.view="book"; ui.rightMode="practice"; render(); scrollRightPane();
+}
+function viewPracticeSetup(){
+  var p=practiceSetup, b=book(p.bookId); if(!b)return "";
+  var qs=bookQs(b.id), c=counts(qs);
+  var pool=qs.filter(function(q){return p.levels.indexOf(q.level)>=0;});
+  return '<div class="setup-panel"><h3>通常学習</h3>'
+    +'<div class="group"><p>モード</p><div class="modegrid">'
+    +'<button data-act="p-mode" data-arg="test" class="'+(p.mode==="test"?"on":"")+'"><span class="t">テスト形式</span><span class="d">答えてすぐ採点</span></button>'
+    +'<button data-act="p-mode" data-arg="card" class="'+(p.mode==="card"?"on":"")+'"><span class="t">カード形式</span><span class="d">答えを見て自己判定</span></button></div></div>'
+    +'<div class="group"><p>出題範囲（記憶度で絞り込み・複数選択可）</p><div class="checks">'
+    +LEVELS.map(function(n,i){var on=p.levels.indexOf(i)>=0;
+      return '<label class="check '+(on?"on":"")+'"><input type="checkbox" data-change="p-level" value="'+i+'" '+(on?"checked":"")+' aria-label="記憶度「'+n+'」を出題対象にする">'
+      +'<span class="dot" style="background:'+LEVEL_COLORS[i]+'"></span>'+n+'<span class="cnt">'+c[i]+'問</span></label>';}).join("")
+    +'</div>'
+    +(p.levels.length?"":'<p class="sub" style="margin-top:8px">出題範囲を選んでください。チェックした記憶度の問題だけが出題されます。</p>')
+    +'</div>'
+    +'<div class="group"><div class="row" style="align-items:flex-end;gap:20px">'
+    +'<label style="font-size:14px;font-weight:500">出題数<input type="number" min="1" max="999" value="'+(p.count||"")+'" data-change="p-count-num" aria-label="出題数" style="display:block;width:96px;margin-top:6px"></label>'
+    +'<div><p style="margin:0 0 6px;font-size:14px;font-weight:500">出題順</p><div class="seg">'
+    +'<button data-act="p-order" data-arg="random" class="'+(p.order==="random"?"on":"")+'">ランダム</button>'
+    +'<button data-act="p-order" data-arg="sequential" class="'+(p.order==="sequential"?"on":"")+'">番号順</button></div></div>'
+    +'<div class="seg" aria-label="出題数の候補">'
+    +[5,10,20,30].map(function(n){return '<button data-act="p-count" data-arg="'+n+'" class="'+(p.count===n?"on":"")+'">'+n+'問</button>';}).join("")
+    +'<button data-act="p-count" data-arg="0" class="'+(p.count===0?"on":"")+'">全問</button></div>'
+    +'</div></div>'
+    +'<div class="group"><label class="row" style="gap:10px;cursor:pointer;font-size:14px;font-weight:500">'
+    +'<input type="checkbox" data-change="p-shuffle" '+(p.shuffle?"checked":"")+' style="width:20px;height:20px">選択肢をシャッフルする</label>'
+    +'<p class="sub" style="margin:4px 0 0 30px">'+(p.shuffle
+      ?"選択肢の順番を毎回変えます。(a)(b)…の記号は選択肢と一緒に移動するので、解説の記号と対応付けられます。"
+      :"選択肢を元の (a)(b)(c)(d)… の順番で固定表示します。")+'</p></div>'
+    +'<p class="sub" style="margin-top:16px">対象: '+pool.length+'問'
+    +(pool.length===0&&p.levels.length?"（選択した記憶度に合う問題はありません）":"")
+    +(pool.length?"（出題 "+(p.count===0?pool.length:Math.min(p.count||pool.length,pool.length))+"問）":"")+'</p>'
+    +'<button class="btn primary" style="margin-top:10px" data-act="practice-start" '+(pool.length?"":"disabled")+'>学習をはじめる</button></div>';
+}
+function makeItems(qs, shuffleChoices){
+  return qs.map(function(q){
+    var order=q.choices.map(function(_,i){return i;});
+    if(shuffleChoices) order=shuffle(order);
+    return {qid:q.id, order:order, answered:false, given:"", correct:false, revealed:false};
+  });
+}
+function startSession(bookId, qs, mode, shuffleChoices, title){
+  session={bookId:bookId, mode:mode, title:title||"", items:makeItems(qs,shuffleChoices), index:0};
+  practiceResult=null; ui.view="practice"; render();
+}
+function viewPractice(){
+  var s=session; if(!s||!s.items.length){ui.view="home";return viewHome();}
+  var item=s.items[s.index], q=qById(item.qid);
+  if(!q){ return '<div class="empty">問題が見つかりません</div>'; }
+  var done=s.items.filter(function(i){return i.answered;}).length;
+  var h='<div class="row"><button class="btn small" data-act="practice-quit">終了</button>'
+    +'<span class="sub" style="flex:1">'+esc(book(s.bookId)?book(s.bookId).name:"")+(s.title?" ・ "+esc(s.title):"")+'（'+(s.mode==="card"?"カード形式":"テスト形式")+'）</span>'
+    +'<strong>'+(s.index+1)+' / '+s.items.length+'</strong></div>'
+    +'<div class="progress"><i style="width:'+Math.round(done/s.items.length*100)+'%"></i></div>'
+    +'<div class="qmeta" style="margin-top:8px"><span class="dot" style="background:'+LEVEL_COLORS[q.level]+'"></span><span>'+LEVELS[q.level]+'</span>'
+    +q.tags.map(function(t){return '<span class="tag">'+esc(t)+'</span>';}).join("")+'</div>'
+    +'<div class="bigq">'+esc(q.question)+'</div>';
+  if(s.mode==="card"){
+    if(!item.revealed){
+      if(q.choices.length) h+=item.order.map(function(ci){
+        return '<div class="choice" style="cursor:default"><span class="lab">'+label(ci)+'</span><span>'+esc(q.choices[ci])+'</span></div>';
+      }).join("");
+      h+='<button class="btn primary big" data-act="card-reveal">答えを見る</button>';
+    } else {
+      h+=answerBlock(q,item);
+      if(!item.answered){
+        h+='<div class="row" style="margin-top:12px"><button class="btn" style="flex:1;border-color:var(--bad);color:#ef9a9a" data-act="card-judge" data-arg="0">× 覚えていなかった</button>'
+          +'<button class="btn" style="flex:1;border-color:var(--good);color:#81c784" data-act="card-judge" data-arg="1">○ 覚えていた</button></div>';
+      } else h+=nextBtn(s);
+    }
+    return h;
+  }
+  /* テスト形式 */
+  if(q.choices.length){
+    h+=item.order.map(function(ci){
+      var ch=q.choices[ci], cls="choice";
+      if(item.answered){
+        if(q.answers.indexOf(ch)>=0) cls+=" correct";
+        else if(item.given===ch) cls+=" wrong";
+      }
+      return '<button class="'+cls+'" data-act="answer-choice" data-arg="'+ci+'" '+(item.answered?"disabled":"")+'><span class="lab">'+label(ci)+'</span><span>'+esc(ch)+'</span></button>';
+    }).join("");
+    h+='<button class="choice dontknow'+(item.answered&&item.given==="分からない"?" wrong":"")+'" data-act="answer-dontknow" '+(item.answered?"disabled":"")+'>分からない</button>';
+  } else {
+    if(!item.answered){
+      h+='<form data-form="write-answer"><label class="f"><span>答えを入力</span><input type="text" name="given" autocomplete="off"></label>'
+        +'<div class="row"><button class="btn" type="button" data-act="answer-dontknow">分からない</button><button class="btn primary" style="flex:1" type="submit">解答する</button></div></form>';
+    }
+  }
+  if(item.answered){
+    h+='<div style="margin-top:12px"><span class="pill '+(item.correct?"good":"bad")+'">'+(item.correct?"正解":"不正解")+'</span>'
+      +(item.given&&q.choices.length&&!item.correct?' <span class="sub">あなたの解答: '+esc(item.given==="分からない"?"分からない":labeled(q,item.given))+'</span>':"")
+      +(!q.choices.length?' <span class="sub">正解: '+esc(q.answers.join(" / "))+'</span>':"")+'</div>';
+    if(q.explanation) h+='<div class="expl"><div class="ttl">解説</div>'+esc(q.explanation)+'</div>';
+    h+=nextBtn(s);
+  }
+  return h;
+}
+function labeled(q, text){ var i=q.choices.indexOf(text); return i>=0?label(i)+" "+text:text; }
+function answerBlock(q,item){
+  var h="";
+  if(q.choices.length){
+    h+=item.order.map(function(ci){
+      var ch=q.choices[ci], ok=q.answers.indexOf(ch)>=0;
+      return '<div class="choice '+(ok?"correct":"")+'" style="cursor:default"><span class="lab">'+label(ci)+'</span><span>'+esc(ch)+(ok?'　<span class="pill good">正解</span>':"")+'</span></div>';
+    }).join("");
+  } else h+='<div class="expl"><div class="ttl">答え</div>'+esc(q.answers.join(" / "))+'</div>';
+  if(q.explanation) h+='<div class="expl"><div class="ttl">解説</div>'+esc(q.explanation)+'</div>';
+  return h;
+}
+function nextBtn(s){
+  var last=s.index>=s.items.length-1;
+  return '<button class="btn primary big" style="margin-top:14px" data-act="practice-next">'+(last?"結果を見る":"次の問題へ")+'</button>';
+}
+function finishPractice(){
+  var items=session.items;
+  practiceResult={bookId:session.bookId, mode:session.mode, items:items,
+    correct:items.filter(function(i){return i.correct;}).length};
+  session=null; ui.view="practice-result"; render();
+}
+function viewPracticeResult(){
+  var r=practiceResult; if(!r){ui.view="home";return viewHome();}
+  var total=r.items.length, pct=total?Math.round(r.correct/total*100):0;
+  var wrong=r.items.filter(function(i){return !i.correct;});
+  var h='<h2 class="result-head">結果</h2><div class="stats">'
+    +'<div class="stat"><div class="v">'+r.correct+' / '+total+'</div><div class="k">正解数</div></div>'
+    +'<div class="stat"><div class="v">'+pct+'%</div><div class="k">正答率</div></div>'
+    +'<div class="stat"><div class="v">'+wrong.length+'問</div><div class="k">間違えた問題</div></div></div>'
+    +'<div class="row">'
+    +(wrong.length?'<button class="btn primary" style="flex:1;min-width:170px" data-act="review-wrong">間違えた問題を復習（'+wrong.length+'問）</button>':"")
+    +'<button class="btn" style="flex:1;min-width:140px" data-act="practice-setup" data-arg="'+r.bookId+'">もう一度出題設定へ</button>'
+    +'<button class="btn" style="flex:1;min-width:120px" data-act="open-book" data-arg="'+r.bookId+'">問題集へ戻る</button></div>'
+    +'<h2>各問の結果</h2>'
+    +r.items.map(function(item,i){
+      var q=qById(item.qid); if(!q)return "";
+      return '<div class="card" style="margin-bottom:9px"><div class="row"><span class="pill '+(item.correct?"good":"bad")+'">'+(item.correct?"正解":"不正解")+'</span>'
+        +'<span class="sub">問'+(i+1)+' ・ '+LEVELS[q.level]+'</span></div>'
+        +'<div class="qtext" style="margin-top:7px">'+esc(q.question)+'</div>'
+        +'<div class="sub" style="margin-top:5px">正解: '+esc(q.answers.map(function(a){return labeled(q,a);}).join(" / "))
+        +(item.given?'　あなたの解答: '+esc(item.given==="分からない"?"分からない":labeled(q,item.given)):"")+'</div>'
+        +(q.explanation?'<div class="expl"><div class="ttl">解説</div>'+esc(q.explanation)+'</div>':"")
+        +'</div>';
+    }).join("");
+  return h;
+}
+/* ===== 模擬試験 ===== */
+var DIFF_LABEL={include:"難問を含める",hard_more:"難問を多めに出す",hard_only:"難問のみ",exclude_hard:"難問を出さない"};
+function startExamSetup(bookId){
+  examSetup={bookId:bookId||ui.bookId||(state.workbooks[0]&&state.workbooks[0].id), minutes:30, count:20,
+    difficulty:"include", levels:[0,1,2,3,4], shuffle:!!state.settings.shuffle};
+  ui.bookId=examSetup.bookId; ui.view="book"; ui.rightMode="exam"; render(); scrollRightPane();
+}
+function examPool(p){
+  return bookQs(p.bookId).filter(function(q){return p.levels.indexOf(q.level)>=0;});
+}
+function balancedSample(items,count){
+  var groups={}, order=[];
+  items.forEach(function(q){ var k=q.tags[0]||"（タグなし）"; if(!groups[k]){groups[k]=[];order.push(k);} groups[k].push(q); });
+  var queues=shuffle(order.map(function(k){return shuffle(groups[k]);}));
+  var picked=[], progressed=true;
+  while(picked.length<count&&progressed){ progressed=false;
+    for(var i=0;i<queues.length;i++){ if(picked.length>=count)break;
+      var n=queues[i].pop(); if(n){picked.push(n);progressed=true;} } }
+  return picked;
+}
+function sampleExam(pool,difficulty,count){
+  var hard=pool.filter(isHard), picked;
+  if(difficulty==="hard_only") picked=balancedSample(hard,count);
+  else if(difficulty==="exclude_hard") picked=balancedSample(pool.filter(function(q){return !isHard(q);}),count);
+  else if(difficulty==="hard_more"){
+    var target=Math.min(hard.length,Math.ceil(count*0.6));
+    var hp=balancedSample(hard,target), ids={};
+    hp.forEach(function(q){ids[q.id]=1;});
+    picked=hp.concat(balancedSample(pool.filter(function(q){return !ids[q.id];}),count-hp.length));
+  } else picked=balancedSample(pool,count);
+  return shuffle(picked);
+}
+function viewExamSetup(){
+  var p=examSetup, b=book(p.bookId);
+  if(!b)return '<div class="empty">問題集がありません</div>';
+  var qs=bookQs(p.bookId), c=counts(qs), pool=examPool(p);
+  var hardN=pool.filter(isHard).length;
+  var avail = p.difficulty==="hard_only"?hardN : p.difficulty==="exclude_hard"?pool.length-hardN : pool.length;
+  return '<div class="setup-panel"><h3>模擬試験</h3>'
+    +'<p class="sub" style="margin-top:4px">制限時間つきで本番形式に解くモードです。出題は分野（タグ）ごとに偏らないよう均等に配分され、結果は学習記録と記憶度に反映されます。</p>'
+    +'<div class="group"><div class="row" style="align-items:flex-end;gap:20px">'
+    +'<label style="font-size:14px;font-weight:500">制限時間（分）<input type="number" min="1" max="600" value="'+p.minutes+'" data-change="e-minutes-num" aria-label="制限時間（分）" style="display:block;width:96px;margin-top:6px"></label>'
+    +'<div class="seg">'+[10,20,30,60].map(function(n){return '<button data-act="e-minutes" data-arg="'+n+'" class="'+(p.minutes===n?"on":"")+'">'+n+'分</button>';}).join("")+'</div></div></div>'
+    +'<div class="group"><div class="row" style="align-items:flex-end;gap:20px">'
+    +'<label style="font-size:14px;font-weight:500">出題数<input type="number" min="1" max="999" value="'+p.count+'" data-change="e-count-num" aria-label="出題数" style="display:block;width:96px;margin-top:6px"></label>'
+    +'<div class="seg">'+[10,20,30,50].map(function(n){return '<button data-act="e-count" data-arg="'+n+'" class="'+(p.count===n?"on":"")+'">'+n+'問</button>';}).join("")+'</div></div></div>'
+    +'<div class="group"><p>難問の扱い</p><div class="checks">'
+    +Object.keys(DIFF_LABEL).map(function(k){
+      return '<label class="check '+(p.difficulty===k?"on":"")+'"><input type="radio" name="diff" data-change="e-diff" value="'+k+'" '+(p.difficulty===k?"checked":"")+'>'+DIFF_LABEL[k]+'</label>';
+    }).join("")+'</div>'
+    +'<p class="sub" style="margin-top:8px">難問＝解答履歴があり、正答率が低い、または記憶度が「苦手」「うろ覚え」の問題（未解答は難問に入りません）。対象内の難問は '+hardN+'問です。</p></div>'
+    +'<div class="group"><p>出題範囲（記憶度で絞り込み・複数選択可）</p><div class="checks">'
+    +LEVELS.map(function(n,i){var on=p.levels.indexOf(i)>=0;
+      return '<label class="check '+(on?"on":"")+'"><input type="checkbox" data-change="e-level" value="'+i+'" '+(on?"checked":"")+' aria-label="記憶度「'+n+'」を出題対象にする">'
+      +'<span class="dot" style="background:'+LEVEL_COLORS[i]+'"></span>'+n+'<span class="cnt">'+c[i]+'問</span></label>';}).join("")
+    +'</div>'
+    +(p.levels.length?"":'<p class="sub" style="margin-top:8px">記憶度を1つ以上選んでください。</p>')
+    +'</div>'
+    +'<div class="group"><label class="row" style="gap:10px;cursor:pointer;font-size:14px;font-weight:500">'
+    +'<input type="checkbox" data-change="e-shuffle" '+(p.shuffle?"checked":"")+' style="width:20px;height:20px">選択肢をシャッフルする</label>'
+    +'<p class="sub" style="margin:4px 0 0 30px">'+(p.shuffle
+      ?"選択肢の順番を毎回変えます。(a)(b)…の記号は選択肢と一緒に移動するので、解説の記号と対応付けられます。"
+      :"選択肢を元の (a)(b)(c)(d)… の順番で固定表示します。")+'</p></div>'
+    +'<p class="sub" style="margin-top:16px">出題可能 '+avail+'問 ／ 出題 '+Math.min(p.count,avail)+'問 ・ '+p.minutes+'分</p>'
+    +(avail===0?'<div class="notice">条件に合う問題がありません。難問の扱いや出題範囲を変えてお試しください。</div>':"")
+    +'<button class="btn primary" style="margin-top:10px" data-act="exam-start" '+(avail?"":"disabled")+'>模擬試験を開始する</button></div>';
+}
+function startExam(){
+  var p=examSetup, pool=examPool(p);
+  var picked=sampleExam(pool,p.difficulty,p.count);
+  if(!picked.length){ toast("条件に合う問題がありません"); return; }
+  exam={bookId:p.bookId, items:makeItems(picked,p.shuffle), index:0, showList:false,
+    limitSec:p.minutes*60, remainSec:p.minutes*60, startedAt:Date.now(), submitted:false};
+  exam.items.forEach(function(i){i.given="";});
+  examResult=null; ui.view="exam"; render();
+  clearInterval(examTimer);
+  examTimer=setInterval(function(){
+    if(!exam||exam.submitted){clearInterval(examTimer);return;}
+    exam.remainSec=Math.max(0,exam.limitSec-Math.floor((Date.now()-exam.startedAt)/1000));
+    var t=document.getElementById("examTimer");
+    if(t){ t.textContent=fmtClock(exam.remainSec); t.className="timer"+(exam.remainSec<=60?" low":""); }
+    if(exam.remainSec<=0){ clearInterval(examTimer); submitExam(true); }
+  },500);
+}
+function viewExam(){
+  var e=exam; if(!e){ui.view="book";ui.rightMode="exam";return viewBook();}
+  var item=e.items[e.index], q=qById(item.qid);
+  var answered=e.items.filter(function(i){return i.given;}).length;
+  var h='<div class="row"><span class="sub" style="flex:1">模擬試験 ・ '+esc(book(e.bookId)?book(e.bookId).name:"")+'</span>'
+    +'<span id="examTimer" class="timer'+(e.remainSec<=60?" low":"")+'">'+fmtClock(e.remainSec)+'</span></div>'
+    +'<div class="progress"><i style="width:'+Math.round(answered/e.items.length*100)+'%"></i></div>'
+    +'<div class="row" style="margin-top:6px"><strong>'+(e.index+1)+' / '+e.items.length+'</strong>'
+    +'<span class="sub">回答済み '+answered+'問 ・ 未回答 '+(e.items.length-answered)+'問</span><span class="spacer"></span>'
+    +'<button class="btn small" data-act="exam-list">'+(e.showList?"一覧を閉じる":"問題一覧")+'</button></div>';
+  if(e.showList){
+    h+='<div class="jumpgrid">'+e.items.map(function(it,i){
+      return '<button data-act="exam-jump" data-arg="'+i+'" class="'+(it.given?"answered":"")+(i===e.index?" cur":"")+'">'+(i+1)+'</button>';
+    }).join("")+'</div>';
+  }
+  if(q){
+    h+='<div class="qmeta" style="margin-top:10px">'+q.tags.map(function(t){return '<span class="tag">'+esc(t)+'</span>';}).join("")+'</div>'
+      +'<div class="bigq">'+esc(q.question)+'</div>';
+    if(q.choices.length){
+      h+=item.order.map(function(ci){
+        var ch=q.choices[ci];
+        return '<button class="choice '+(item.given===ch?"sel":"")+'" data-act="exam-choice" data-arg="'+ci+'"><span class="lab">'+label(ci)+'</span><span>'+esc(ch)+'</span></button>';
+      }).join("");
+      h+='<button class="choice dontknow '+(item.given==="分からない"?"sel":"")+'" data-act="exam-dontknow">分からない</button>';
+    } else {
+      h+='<label class="f"><span>答えを入力</span><input type="text" id="examWrite" value="'+esc(item.given==="分からない"?"":item.given)+'" data-input="exam-write" autocomplete="off"></label>'
+        +'<button class="choice dontknow '+(item.given==="分からない"?"sel":"")+'" data-act="exam-dontknow">分からない</button>';
+    }
+  }
+  h+='<div class="row" style="margin-top:14px">'
+    +'<button class="btn" data-act="exam-prev" '+(e.index===0?"disabled":"")+'>← 前の問題</button>'
+    +'<button class="btn" data-act="exam-next" '+(e.index>=e.items.length-1?"disabled":"")+'>次の問題 →</button>'
+    +'<span class="spacer"></span>'
+    +'<button class="btn" data-act="exam-abandon">中断する</button>'
+    +'<button class="btn primary" data-act="exam-submit">提出する</button></div>';
+  return h;
+}
+function submitExam(auto){
+  if(!exam||exam.submitted)return;
+  exam.submitted=true; clearInterval(examTimer);
+  var duration=Math.min(exam.limitSec,Math.round((Date.now()-exam.startedAt)/1000));
+  var correct=0, byTag={};
+  exam.items.forEach(function(item){
+    var q=qById(item.qid); if(!q)return;
+    var ok = item.given && item.given!=="分からない" &&
+      q.answers.some(function(a){return a.normalize("NFKC").trim().toLowerCase()===String(item.given).normalize("NFKC").trim().toLowerCase();});
+    item.correct=!!ok; item.answered=true;
+    if(ok)correct++;
+    var tag=q.tags[0]||"（タグなし）";
+    if(!byTag[tag])byTag[tag]={total:0,correct:0};
+    byTag[tag].total++; if(ok)byTag[tag].correct++;
+    recordAnswer(q,!!ok,item.given||"（未回答）","exam");
+  });
+  examResult={bookId:exam.bookId, items:exam.items, correct:correct, duration:duration,
+    limitSec:exam.limitSec, byTag:byTag, auto:!!auto};
+  state.exams.push({id:uid("x"),bookId:exam.bookId,at:Date.now(),total:exam.items.length,correct:correct,duration:duration});
+  saveState();
+  exam=null; ui.view="exam-result"; render();
+  if(auto) toast("時間切れのため自動提出しました");
+}
+function viewExamResult(){
+  var r=examResult; if(!r){ui.view="home";return viewHome();}
+  var total=r.items.length, pct=total?Math.round(r.correct/total*100):0;
+  var wrong=r.items.filter(function(i){return !i.correct;});
+  var h='<h2 class="result-head">模擬試験の結果</h2>'+(r.auto?'<div class="notice">制限時間に達したため自動提出されました。</div>':"")
+    +'<div class="stats"><div class="stat"><div class="v">'+r.correct+' / '+total+'</div><div class="k">点数（正解数）</div></div>'
+    +'<div class="stat"><div class="v">'+pct+'%</div><div class="k">正答率</div></div>'
+    +'<div class="stat"><div class="v">'+fmtDur(r.duration)+'</div><div class="k">所要時間（制限 '+fmtDur(r.limitSec)+'）</div></div></div>'
+    +'<div class="row">'
+    +(wrong.length?'<button class="btn primary" style="flex:1;min-width:190px" data-act="exam-review-wrong">間違えた問題だけ復習（'+wrong.length+'問）</button>':"")
+    +'<button class="btn" style="flex:1;min-width:140px" data-act="exam-setup" data-arg="'+r.bookId+'">もう一度模擬試験</button>'
+    +'<button class="btn" style="flex:1;min-width:120px" data-act="open-book" data-arg="'+r.bookId+'">問題集へ戻る</button></div>'
+    +'<h2>分野別正答率</h2><div class="card">'
+    +Object.keys(r.byTag).sort().map(function(tag){
+      var t=r.byTag[tag], p=t.total?Math.round(t.correct/t.total*100):0;
+      return '<div class="tagbar"><span class="tname">'+esc(tag)+'</span><span class="track"><i style="width:'+p+'%"></i></span><span class="tval"><strong>'+t.correct+'/'+t.total+'</strong>（'+p+'%）</span></div>';
+    }).join("")+'</div>'
+    +'<h2>各問の結果</h2><div class="jumpgrid">'
+    +r.items.map(function(it,i){return '<button class="'+(it.correct?"ok":"ng")+'" data-act="exam-result-jump" data-arg="'+i+'">'+(i+1)+'</button>';}).join("")
+    +'</div>'
+    +r.items.map(function(item,i){
+      var q=qById(item.qid); if(!q)return "";
+      return '<div class="card" id="examResultQ'+i+'" style="margin-bottom:9px"><div class="row"><span class="pill '+(item.correct?"good":"bad")+'">'+(item.correct?"正解":"不正解")+'</span>'
+        +'<span class="sub">問'+(i+1)+' ・ '+esc(q.tags.join(" / "))+' ・ '+LEVELS[q.level]+'</span></div>'
+        +'<div class="qtext" style="margin-top:7px">'+esc(q.question)+'</div>'
+        +'<div class="sub" style="margin-top:5px">正解: '+esc(q.answers.map(function(a){return labeled(q,a);}).join(" / "))
+        +'　あなたの解答: '+esc(!item.given?"（未回答）":item.given==="分からない"?"分からない":labeled(q,item.given))+'</div>'
+        +(q.explanation?'<div class="expl"><div class="ttl">解説</div>'+esc(q.explanation)+'</div>':"")
+        +'</div>';
+    }).join("");
+  return h;
+}
+/* ===== 学習記録・設定 ===== */
+function viewRecords(){
+  var total=state.history.length;
+  var correct=state.history.filter(function(h){return h.correct;}).length;
+  var rate=total?Math.round(correct/total*100):0;
+  var days=[], now=new Date(); now.setHours(0,0,0,0);
+  for(var i=13;i>=0;i--){
+    var d=new Date(now.getTime()-i*86400000), next=d.getTime()+86400000;
+    var hs=state.history.filter(function(h){return h.at>=d.getTime()&&h.at<next;});
+    days.push({label:(d.getMonth()+1)+"/"+d.getDate(), n:hs.length, c:hs.filter(function(h){return h.correct;}).length});
+  }
+  var max=Math.max(1,Math.max.apply(null,days.map(function(d){return d.n;})));
+  var h='<h1 style="font-size:18px">学習記録</h1><div class="stats">'
+    +'<div class="stat"><div class="v">'+total+'</div><div class="k">総解答数</div></div>'
+    +'<div class="stat"><div class="v">'+rate+'%</div><div class="k">正答率（'+correct+'/'+total+'）</div></div>'
+    +'<div class="stat"><div class="v">'+state.exams.length+'回</div><div class="k">模擬試験の実施</div></div></div>'
+    +'<h2>直近14日の解答数</h2><div class="card"><div class="bars">'
+    +days.map(function(d,i){return '<div class="col" title="'+d.label+': '+d.n+'問（正解'+d.c+'）"><span class="sub" style="font-size:11px">'+(d.n||"")+'</span><div class="colbar" style="height:'+Math.round(d.n/max*72)+'px"></div><span class="collab"'+(i%2===1&&i<13?' style="visibility:hidden"':"")+'>'+d.label+'</span></div>';}).join("")
+    +'</div></div>'
+    +'<h2>問題集ごとの記憶度</h2>';
+  if(!state.workbooks.length) h+='<div class="empty">問題集がありません</div>';
+  h+=state.workbooks.map(function(b){
+    var qs=bookQs(b.id), c=counts(qs);
+    return '<div class="card" style="margin-bottom:9px"><div class="row" style="align-items:flex-start;gap:18px">'+donut(c,92)
+      +'<div style="flex:1;min-width:190px"><strong>'+esc(b.name)+'</strong> <span class="sub">'+qs.length+'問 ・ 達成率 '+(c[3]+c[4])+'/'+qs.length+'</span>'
+      +'<div style="margin-top:8px">'+legendHtml(c,"count")+'</div></div></div></div>';
+  }).join("");
+  if(state.exams.length){
+    h+='<h2>模擬試験の履歴</h2><div class="card">'
+      +state.exams.slice().reverse().slice(0,20).map(function(x){
+        var b=book(x.bookId);
+        return '<div class="kv"><span>'+fmtDate(x.at)+' ・ '+esc(b?b.name:"（削除済み）")+'</span><span><strong>'+x.correct+'/'+x.total+'</strong>（'+(x.total?Math.round(x.correct/x.total*100):0)+'%）・ '+fmtDur(x.duration)+'</span></div>';
+      }).join("")+'</div>';
+  }
+  return h;
+}
+function viewSettings(){
+  var h='<h1 style="font-size:18px">設定</h1>'
+    +'<div class="card"><h3 style="margin-top:0">選択肢のシャッフル</h3>'
+    +'<label class="check '+(state.settings.shuffle?"on":"")+'"><input type="checkbox" data-change="set-shuffle" '+(state.settings.shuffle?"checked":"")+'>選択肢をシャッフルする（初期設定）</label>'
+    +'<div class="sub" style="margin-top:8px">通常学習・模擬試験の出題設定にも同じ項目があり、そちらで変えた値もここに保持されます。シャッフルしても (a)〜 の記号は選択肢と一緒に移動します。</div></div>'
+    +'<div class="card" style="margin-top:12px"><h3 style="margin-top:0">データ</h3>'
+    +'<div class="kv"><span>問題集</span><strong>'+state.workbooks.length+'冊</strong></div>'
+    +'<div class="kv"><span>問題</span><strong>'+state.questions.length+'問</strong></div>'
+    +'<div class="kv"><span>解答履歴</span><strong>'+state.history.length+'件</strong></div>'
+    +'<p class="sub">理解度・履歴・設定・問題集データは、この端末のブラウザ内（localStorage）に保存されます。端末間では同期しないため、移行は下のJSONバックアップ、または各問題集のCSVエクスポート／インポートで行ってください。ブラウザのサイトデータを消すと学習記録も消えます。</p>'
+    +(!storageOK?'<div class="notice">この環境では自動保存（localStorage）が使えません。学習データはこの画面を開いている間だけ保持されます。閉じる前に下の「JSONをダウンロード」または「JSONをコピー」で退避し、次回「JSONをインポート」で復元してください。</div>':"")
+    +'<h3>データ全体のバックアップ（JSON）</h3>'
+    +'<p class="sub">問題集・問題・理解度・解答履歴・模擬試験履歴・設定をまとめて1つのJSONに保存／復元できます。Google Sitesの埋め込みなど自動保存が効かない環境での退避にも使えます。</p>'
+    +'<div class="row"><button class="btn primary" data-act="json-export-download">'+icon("download",15)+'JSONをダウンロード</button>'
+    +'<button class="btn" data-act="json-export-copy">JSONをコピー</button>'
+    +'<button class="btn" data-act="json-import-open">'+icon("upload",15)+'JSONをインポート</button></div>'
+    +'<div class="row"><button class="btn danger" data-act="reset-all">初期状態に戻す（金属材料183問）</button></div></div>'
+    +'<div class="card" style="margin-top:12px"><h3 style="margin-top:0">このファイルの使い方</h3>'
+    +'<p class="sub" style="margin:0">このHTMLファイル1つで、WindowsでもAndroidでもブラウザで開くだけでオフラインで使えます。Androidではブラウザのメニューから「ホーム画面に追加」するとアプリのように開けます。ファイルを別の場所へコピーした場合、学習記録はブラウザごとに別々になります。</p></div>';
+  return h;
+}
+
+/* ===== CSV入出力 ===== */
+function parseCsv(text, delimiter){
+  delimiter=delimiter||",";
+  var rows=[], row=[], field="", inQ=false;
+  function pushField(){ row.push(field); field=""; }
+  function pushRow(){ pushField(); rows.push(row); row=[]; }
+  for(var i=0;i<text.length;i++){
+    var ch=text[i];
+    if(inQ){
+      if(ch==='"'){ if(text[i+1]==='"'){field+='"';i++;} else inQ=false; }
+      else field+=ch;
+    } else if(ch==='"') inQ=true;
+    else if(ch===delimiter) pushField();
+    else if(ch==="\n") pushRow();
+    else if(ch!=="\r") field+=ch;
+  }
+  if(field.length||row.length) pushRow();
+  return rows.filter(function(r){return r.some(function(c){return c.trim().length>0;});});
+}
+function hasImportHeader(rows){
+  var names=(rows[0]||[]).map(function(c){return c.trim().toLowerCase().replace(/^\uFEFF/,"");});
+  return names.indexOf("question")>=0&&names.indexOf("answers")>=0&&
+    (names.indexOf("wrongchoices")>=0||names.indexOf("explanation")>=0||names.indexOf("type")>=0);
+}
+function unwrapSingleColumn(rows){
+  if(!rows.length||!rows.every(function(r){return r.length===1;}))return null;
+  var inner=rows.map(function(r){return r[0]||"";}).join("\n");
+  var delims=[",","\t"];
+  for(var i=0;i<delims.length;i++){ var p=parseCsv(inner,delims[i]); if(hasImportHeader(p))return p; }
+  return null;
+}
+var CSV_TYPES={write:1,select:1,complete:1,selectComplete:1,reorder:1};
+function parseImportCsv(text){
+  var clean=String(text).replace(/^\uFEFF/,"");
+  var rows=parseCsv(clean);
+  if(!hasImportHeader(rows)){
+    var un=unwrapSingleColumn(rows);
+    if(un) rows=un;
+    else{
+      var tab=parseCsv(clean,"\t");
+      if(hasImportHeader(tab)) rows=tab;
+      else{ var unTab=unwrapSingleColumn(tab); if(unTab)rows=unTab; }
+    }
+  }
+  var header=(rows[0]||[]).map(function(c){return c.trim().toLowerCase().replace(/^\uFEFF/,"");});
+  function col(n){return header.indexOf(n.toLowerCase());}
+  var hasHeader=col("question")>=0||col("answers")>=0;
+  var idx;
+  if(hasHeader) idx={question:col("question"),answers:col("answers"),wrongChoices:col("wrongChoices"),explanation:col("explanation"),tags:col("tags"),type:col("type")};
+  else if((rows[0]||[]).length<=6) idx={question:0,answers:1,wrongChoices:2,explanation:3,tags:-1,type:-1};
+  else idx={question:1,answers:2,wrongChoices:3,explanation:4,tags:7,type:8};
+  var dataRows=hasHeader?rows.slice(1):rows;
+  function cell(r,i){return i>=0?(r[i]||""):"";}
+  function splitMulti(s){return String(s||"").split(";").map(function(x){return x.trim();}).filter(Boolean);}
+  function parseLabeled(s){var m=s.match(/^\(([a-zA-Z])\)\s*([\s\S]*)$/);return m?{label:m[1].toLowerCase(),text:m[2].trim()}:{label:null,text:s.trim()};}
+  var questions=[], skipped=0;
+  dataRows.forEach(function(r){
+    var typeRaw=idx.type>=0?cell(r,idx.type).trim():"";
+    if(typeRaw&&!CSV_TYPES[typeRaw]){skipped++;return;}
+    var type=typeRaw||"select";
+    var qtext=cell(r,idx.question).trim();
+    if(!qtext){skipped++;return;}
+    var ansE=splitMulti(cell(r,idx.answers)).map(parseLabeled);
+    var answers=ansE.map(function(e){return e.text;});
+    if(!answers.length){skipped++;return;}
+    var wrongE=splitMulti(cell(r,idx.wrongChoices)).map(parseLabeled);
+    var choices=[];
+    if(type==="select"||type==="selectComplete"){
+      var entries=ansE.map(function(e){return{label:e.label,text:e.text};})
+        .concat(wrongE.map(function(e){return{label:e.label,text:e.text};}));
+      var labels=entries.map(function(e){return e.label;});
+      var allLabeled=labels.every(function(l){return l!==null;})&&new Set(labels).size===labels.length;
+      if(allLabeled){
+        entries.sort(function(a,b){return a.label<b.label?-1:1;});
+        entries.forEach(function(e){if(choices.indexOf(e.text)<0)choices.push(e.text);});
+      } else {
+        choices=answers.slice();
+        wrongE.forEach(function(e){if(choices.indexOf(e.text)<0)choices.push(e.text);});
+      }
+      if(type==="select"&&choices.length<2){ /* 選択肢不足でも取り込む */ }
+    } else if(type==="reorder") choices=answers.slice();
+    questions.push({type:type,question:qtext,answers:answers,choices:choices,
+      explanation:cell(r,idx.explanation).trim(),tags:splitMulti(cell(r,idx.tags))});
+  });
+  return {questions:questions,skipped:skipped};
+}
+function questionsToCsv(qs){
+  function flatten(v){return String(v).replace(/\r\n|\r|\n/g," ");}
+  function escCsv(v){var f=flatten(v);return /[",]/.test(f)?'"'+f.replace(/"/g,'""')+'"':f;}
+  var header="questionId,question,answers,wrongChoices,explanation,ordered,generatedWrongChoices,tags,type,tableLayout,fillLayout";
+  var lines=qs.map(function(q,i){
+    var isChoice=q.type==="select"||q.type==="selectComplete";
+    function withLabel(t){ if(!isChoice)return t; var at=q.choices.indexOf(t); return at>=0?label(at)+" "+t:t; }
+    var wrong=isChoice?q.choices.filter(function(c){return q.answers.indexOf(c)<0;}):[];
+    return [String(i+1),q.question,q.answers.map(withLabel).join(";"),wrong.map(withLabel).join(";"),
+      q.explanation,q.type==="reorder"?"1":"",'',q.tags.join(";"),q.type,"",""].map(escCsv).join(",");
+  });
+  return [header].concat(lines).join("\n");
+}
+function exportDialog(b){
+  var qs=bookQs(b.id), csv=questionsToCsv(qs);
+  window.__exportCsv=csv; window.__exportName=b.name+".csv";
+  openModal('<h2>CSVエクスポート</h2><p class="sub">'+esc(b.name)+' ・ '+qs.length+'問 ・ '+(qs.length+1)+'行（1問1行、改行はスペースに置換済み）</p>'
+    +'<div class="row"><button class="btn primary" data-act="export-download">CSVファイルをダウンロード</button>'
+    +'<button class="btn" data-act="export-copy">CSVをコピー</button></div>'
+    +'<label class="f"><span>CSVの中身</span><textarea class="csvbox" id="exportText" readonly>'+esc(csv)+'</textarea></label>'
+    +'<div class="row" style="justify-content:flex-end"><button class="btn" data-act="close-modal">閉じる</button></div>');
+}
+function importDialog(target){
+  importTarget=target;
+  var title=target.newBook?"CSVインポート（新しい問題集）":"CSVインポート";
+  openModal('<h2>'+title+'</h2>'
+    +(target.newBook?'<label class="f"><span>新しい問題集の名前</span><input type="text" id="importBookName" placeholder="ファイル名から自動設定"></label>':"")
+    +'<p class="sub">6列形式・11列形式（列名で判定）、タブ区切り、全行が引用符で囲まれた1列CSVに対応しています。選択肢の (a)〜 記号は記号順に並べて取り込みます。</p>'
+    +'<div class="row"><button class="btn primary" data-act="import-file">ファイルを選ぶ</button></div>'
+    +'<label class="f"><span>またはCSVテキストを貼り付け</span><textarea class="csvbox" id="importText" placeholder="question,answers,wrongChoices,explanation,..."></textarea></label>'
+    +'<div class="row" style="justify-content:flex-end"><button class="btn" data-act="close-modal">キャンセル</button>'
+    +'<button class="btn primary" data-act="import-paste">貼り付けたCSVを取り込む</button></div>');
+}
+function doImport(text, fileName){
+  var parsed;
+  try{ parsed=parseImportCsv(text); }catch(e){ toast("CSVを読み取れませんでした"); return; }
+  if(!parsed.questions.length){
+    toast("取り込める問題が見つかりませんでした（列名 question / answers / wrongChoices を含むCSVが必要です）");
+    return;
+  }
+  var targetBook;
+  if(importTarget&&importTarget.newBook){
+    var nameEl=document.getElementById("importBookName");
+    var name=(nameEl&&nameEl.value.trim())||(fileName?fileName.replace(/\.[^.]+$/,""):"インポートした問題集");
+    targetBook={id:uid("b"),name:name,description:"",folderId:importTarget.folderId||null,createdAt:Date.now(),updatedAt:Date.now()};
+    state.workbooks.push(targetBook);
+  } else {
+    targetBook=book(importTarget&&importTarget.bookId);
+    if(!targetBook){ toast("取り込み先の問題集が見つかりません"); return; }
+  }
+  var firstId=null;
+  parsed.questions.forEach(function(q){
+    var nq={id:uid("q"),workbookId:targetBook.id,type:q.type,question:q.question,
+      answers:q.answers,choices:q.choices,explanation:q.explanation,tags:q.tags,points:1,
+      level:0,favorite:false,attempts:0,correct:0};
+    if(!firstId)firstId=nq.id;
+    state.questions.push(nq);
+  });
+  targetBook.updatedAt=Date.now();
+  saveState(); closeLayer();
+  toast(parsed.questions.length+"問を取り込みました"+(parsed.skipped?"（"+parsed.skipped+"行スキップ）":""));
+  ui.bookId=targetBook.id; ui.view="book"; ui.tab="list"; ui.rightMode="edit"; ui.selectedQid=firstId; render();
+}
+/* ===== データ全体のJSONバックアップ ===== */
+function exportJsonText(){
+  return JSON.stringify({app:"anki-html",version:1,exportedAt:new Date().toISOString(),data:state},null,1);
+}
+function importJsonText(text){
+  var parsed;
+  try{ parsed=JSON.parse(text); }catch(e){ toast("JSONを読み取れませんでした"); return; }
+  var data=parsed&&parsed.data?parsed.data:parsed;
+  if(!data||!Array.isArray(data.workbooks)||!Array.isArray(data.questions)){
+    toast("暗記アプリのバックアップJSONではありません"); return;
+  }
+  confirmDlg("データを復元","現在のデータを、バックアップの内容（問題集"+data.workbooks.length+"冊・"+data.questions.length+"問）で置き換えますか？現在の学習記録は上書きされます。",
+    "置き換えて復元する",function(){
+      state=normalizeState(data); saveState(); closeLayer();
+      ui.view="home"; ui.folderId=null; ui.bookId=null; ui.homeSel={}; ui.checkedQ={}; ui.selectedQid=null;
+      render(); toast("データを復元しました");
+    },true);
+}
+function jsonExportDialog(){
+  var text=exportJsonText(); window.__exportJson=text;
+  openModal('<h2>JSONをコピー</h2><p class="sub">下のテキストをすべてコピーして、メモやファイルに保存してください。復元は設定の「JSONをインポート」から行えます。</p>'
+    +'<label class="f"><span>バックアップJSON</span><textarea class="csvbox" id="exportJsonText" readonly>'+esc(text)+'</textarea></label>'
+    +'<div class="row" style="justify-content:flex-end"><button class="btn" data-act="close-modal">閉じる</button>'
+    +'<button class="btn primary" data-act="json-copy-exec">コピーする</button></div>');
+}
+function jsonImportDialog(){
+  openModal('<h2>JSONをインポート</h2><p class="sub">バックアップJSONファイルを選ぶか、テキストを貼り付けて復元します。現在のデータは置き換えられます。</p>'
+    +'<div class="row"><button class="btn primary" data-act="json-import-file">ファイルを選ぶ</button></div>'
+    +'<label class="f"><span>またはJSONテキストを貼り付け</span><textarea class="csvbox" id="importJsonText" placeholder="{&quot;app&quot;:&quot;anki-html&quot;,...}"></textarea></label>'
+    +'<div class="row" style="justify-content:flex-end"><button class="btn" data-act="close-modal">キャンセル</button>'
+    +'<button class="btn primary" data-act="json-import-paste">貼り付けたJSONで復元</button></div>');
+}
+/* ===== 描画・操作 ===== */
+function render(){
+  var nav=document.getElementById("nav");
+  var cur={home:"home",book:"home",practice:"home","practice-result":"home",
+    exam:"home","exam-result":"home",records:"records",settings:"settings"}[ui.view]||"home";
+  nav.innerHTML=[["home","ホーム","home"],["records","学習記録","chart"],["settings","設定","gear"]].map(function(n){
+    return '<button data-act="nav" data-arg="'+n[0]+'" class="'+(cur===n[0]?"on":"")+'" aria-label="'+n[1]+'" '+(cur===n[0]?'aria-current="page"':"")+'>'+icon(n[2],21)+'<span class="slabel">'+n[1]+'</span></button>';
+  }).join("");
+  var html="", pageCls="page narrow";
+  if(ui.view==="home"){html=viewHome();pageCls="page home";}
+  else if(ui.view==="book"){html=viewBook();pageCls="page book";}
+  else if(ui.view==="practice")html=viewPractice();
+  else if(ui.view==="practice-result")html=viewPracticeResult();
+  else if(ui.view==="exam")html=viewExam();
+  else if(ui.view==="exam-result")html=viewExamResult();
+  else if(ui.view==="records"){html=viewRecords();pageCls="page records";}
+  else if(ui.view==="settings"){html=viewSettings();pageCls="page settings";}
+  var app=document.getElementById("app");
+  var oldList=document.getElementById("qlist");
+  var listScroll=oldList?oldList.scrollTop:0;
+  var wasSearch=document.activeElement&&document.activeElement.id==="qSearch";
+  var searchPos=wasSearch?document.activeElement.selectionStart:null;
+  app.innerHTML='<div class="'+pageCls+'">'+html+'</div>';
+  var newList=document.getElementById("qlist");
+  if(newList&&listScroll)newList.scrollTop=listScroll;
+  if(wasSearch){ var s2=document.getElementById("qSearch");
+    if(s2){s2.focus();try{s2.setSelectionRange(searchPos,searchPos);}catch(e){}} }
+  syncSaveBtn();
+}
+function syncSaveBtn(){
+  var form=document.getElementById("qForm"), btn=document.getElementById("qSaveBtn");
+  if(!form||!btn)return;
+  var ok=true;
+  form.querySelectorAll("[data-req]").forEach(function(el){ if(!el.value.trim())ok=false; });
+  var typeEl=form.querySelector("[name=type]"); if(!typeEl)return;
+  var type=typeEl.value;
+  if(type==="select"){
+    var anyWrong=false;
+    form.querySelectorAll("[name=wrong]").forEach(function(el){ if(el.value.trim())anyWrong=true; });
+    if(!anyWrong)ok=false;
+  }
+  btn.disabled=!ok;
+}
+function nameDialog(title, initial, okLabel, onOk, extraHtml){
+  window.__nameOk=onOk;
+  openModal('<h2>'+esc(title)+'</h2><form data-form="name"><label class="f"><span>名前</span>'
+    +'<input type="text" name="name" required value="'+esc(initial||"")+'"></label>'+(extraHtml||"")
+    +'<div class="row" style="justify-content:flex-end;margin-top:14px"><button type="button" class="btn" data-act="close-modal">キャンセル</button>'
+    +'<button class="btn primary" type="submit">'+esc(okLabel)+'</button></div></form>');
+}
+function folderColorHtml(current){
+  return '<label class="f"><span>色</span><div class="colorpick">'
+    +FOLDER_COLORS.map(function(c){return '<button type="button" data-act="pick-color" data-arg="'+c+'" class="'+(c===current?"on":"")+'" style="background:'+c+'" aria-label="色 '+c+'"></button>';}).join("")
+    +'</div><input type="hidden" name="color" id="folderColor" value="'+esc(current)+'"></label>';
+}
+function bookMenu(btn,id){
+  var b=book(id); if(!b)return;
+  var hasQ=bookQs(id).length>0;
+  openMenu(btn,[
+    {act:"practice-setup",arg:id,label:"解答を開始する",icon:"play",disabled:!hasQ},
+    {act:"exam-setup",arg:id,label:"模擬試験",icon:"timer",disabled:!hasQ},
+    {sep:true},
+    {act:"rename-book",arg:id,label:"名前と説明を変更",icon:"pencil"},
+    {act:"move-book",arg:id,label:"フォルダへ移動",icon:"move"},
+    {act:"import-book",arg:id,label:"CSVインポート（この問題集へ追加）",icon:"upload"},
+    {act:"export-book",arg:id,label:"CSVエクスポート",icon:"download",disabled:!hasQ},
+    {act:"reset-mastery",arg:id,label:"理解度をリセット",icon:"rotate"},
+    {sep:true},
+    {act:"delete-book",arg:id,label:"問題集を削除",icon:"trash",danger:true}
+  ]);
+}
+function folderMenu(btn,id){
+  openMenu(btn,[
+    {act:"open-folder",arg:id,label:"開く",icon:"home"},
+    {act:"new-folder-in",arg:id,label:"このフォルダにフォルダを作成",icon:"plus"},
+    {act:"new-book-in",arg:id,label:"このフォルダに問題集を作成",icon:"plus"},
+    {act:"import-new-in",arg:id,label:"ファイルのインポート",icon:"upload"},
+    {sep:true},
+    {act:"rename-folder",arg:id,label:"名前と色を変更",icon:"pencil"},
+    {act:"delete-folder",arg:id,label:"フォルダを削除",icon:"trash",danger:true}
+  ]);
+}
+function qMenu(btn,id){
+  var q=qById(id);
+  openMenu(btn,[
+    {act:"edit-question",arg:id,label:"編集",icon:"pencil"},
+    {act:"toggle-fav",arg:id,label:q&&q.favorite?"お気に入りを外す":"お気に入りにする",icon:"star"},
+    {sep:true},
+    {act:"delete-question",arg:id,label:"削除",icon:"trash",danger:true}
+  ]);
+}
+function handleAction(act,arg,el){
+  closeMenu();
+  switch(act){
+    case "nav":
+      if(arg==="home"){ui.view="home";ui.folderId=null;ui.page=0;ui.homeSel={};}
+      else ui.view=arg;
+      render(); window.scrollTo(0,0); break;
+    case "go-home": ui.view="home"; render(); break;
+    case "open-folder": ui.view="home"; ui.folderId=arg||null; ui.page=0; ui.homeSel={}; render(); window.scrollTo(0,0); break;
+    case "open-book": ui.bookId=arg; ui.view="book"; ui.tab="list"; ui.rightMode="edit"; ui.formTab="manual";
+      ui.search=""; ui.searchOpen=false; ui.filterOpen=false; ui.filterLevel=-1; ui.favOnly=false; ui.qSort="number"; ui.checkedQ={};
+      ui.selectedQid=null; render(); window.scrollTo(0,0); break;
+    case "tab": ui.tab=arg; render(); break;
+    case "donut-mode": ui.donutMode=arg; render(); break;
+    case "filter-level": ui.filterLevel=parseInt(arg,10); ui.favOnly=false; render(); break;
+    case "filter-fav": ui.favOnly=!ui.favOnly; if(ui.favOnly)ui.filterLevel=-1; render(); break;
+    case "toggle-fav": { var q=qById(arg); if(q){q.favorite=!q.favorite;saveState();render();} break; }
+    case "book-menu": bookMenu(el,arg); break;
+    case "folder-menu": folderMenu(el,arg); break;
+    case "q-menu": qMenu(el,arg); break;
+    case "close-modal": closeLayer(); break;
+    case "overlay": if(el.classList.contains("overlay")) closeLayer(); break;
+    case "confirm-ok": { var f=window.__confirmOk; closeLayer(); if(f)f(); break; }
+    case "pick-color":
+      document.getElementById("folderColor").value=arg;
+      document.querySelectorAll(".colorpick button").forEach(function(b){b.classList.toggle("on",b.dataset.arg===arg);});
+      break;
+    case "new-folder": case "new-folder-in": {
+      var parentId=act==="new-folder-in"?arg:(ui.view==="home"?ui.folderId:null);
+      nameDialog("フォルダを作成","","作成",function(name,form){
+        state.folders.push({id:uid("f"),name:name,color:form.color.value,parentId:parentId,createdAt:Date.now(),updatedAt:Date.now()});
+        saveState(); render(); toast("フォルダを作成しました");
+      },folderColorHtml(FOLDER_COLORS[0]));
+      break; }
+    case "rename-folder": { var fo=folder(arg); if(!fo)break;
+      nameDialog("フォルダを変更",fo.name,"保存",function(name,form){
+        fo.name=name; fo.color=form.color.value; fo.updatedAt=Date.now(); saveState(); render();
+      },folderColorHtml(fo.color));
+      break; }
+    case "delete-folder": { var fo2=folder(arg); if(!fo2)break;
+      confirmDlg("フォルダを削除","「"+fo2.name+"」を削除しますか？中にある問題集とサブフォルダは削除されず、"+(fo2.parentId?"親フォルダへ移動します。":"ホームへ移動します。"),"削除する",function(){
+        state.workbooks.forEach(function(b){if(b.folderId===arg)b.folderId=fo2.parentId||null;});
+        state.folders.forEach(function(f){if(f.parentId===arg)f.parentId=fo2.parentId||null;});
+        state.folders=state.folders.filter(function(f){return f.id!==arg;});
+        if(ui.folderId===arg)ui.folderId=fo2.parentId||null;
+        saveState(); render(); toast("フォルダを削除しました");
+      },true);
+      break; }
+    case "new-book": case "new-book-in":
+      nameDialog("問題集を作成","","作成",function(name,form){
+        var b={id:uid("b"),name:name,description:form.description?form.description.value.trim():"",
+          folderId:act==="new-book-in"?arg:(ui.view==="home"?ui.folderId:null),createdAt:Date.now(),updatedAt:Date.now()};
+        state.workbooks.push(b); saveState();
+        ui.bookId=b.id; ui.view="book"; ui.tab="list"; ui.rightMode="create"; ui.formTab="manual"; ui.selectedQid=null;
+        render(); toast("問題集を作成しました");
+      },'<label class="f"><span>説明（任意）</span><textarea name="description" style="min-height:64px"></textarea></label>');
+      break;
+    case "rename-book": { var b2=book(arg); if(!b2)break;
+      nameDialog("問題集を変更",b2.name,"保存",function(name,form){
+        b2.name=name; if(form.description)b2.description=form.description.value.trim();
+        b2.updatedAt=Date.now(); saveState(); render();
+      },'<label class="f"><span>説明（任意）</span><textarea name="description" style="min-height:64px">'+esc(b2.description||"")+'</textarea></label>');
+      break; }
+    case "move-book": { var b3=book(arg); if(!b3)break;
+      window.__moveBookId=arg;
+      openModal('<h2>フォルダへ移動</h2><form data-form="move-book"><label class="f"><span>移動先</span><select name="folderId">'
+        +'<option value="">フォルダなし</option>'
+        +state.folders.map(function(f){return '<option value="'+f.id+'" '+(b3.folderId===f.id?"selected":"")+'>'+esc(folderPath(f.id).map(function(x){return x.name;}).join(" / "))+'</option>';}).join("")
+        +'</select></label><div class="row" style="justify-content:flex-end;margin-top:14px"><button type="button" class="btn" data-act="close-modal">キャンセル</button>'
+        +'<button class="btn primary" type="submit">移動する</button></div></form>');
+      break; }
+    case "delete-book": { var b4=book(arg); if(!b4)break;
+      confirmDlg("問題集を削除","「"+b4.name+"」（"+bookQs(arg).length+"問）を削除しますか？問題と解答履歴も削除され、元に戻せません。","削除する",function(){
+        state.questions=state.questions.filter(function(q){return q.workbookId!==arg;});
+        state.history=state.history.filter(function(h){return h.workbookId!==arg;});
+        state.workbooks=state.workbooks.filter(function(b){return b.id!==arg;});
+        saveState(); ui.view="home"; render(); toast("問題集を削除しました");
+      },true);
+      break; }
+    case "reset-mastery": { var b5=book(arg); if(!b5)break;
+      confirmDlg("理解度をリセット","「"+b5.name+"」の全問を「未解答」に戻し、解答履歴を削除しますか？お気に入りは残ります。","リセットする",function(){
+        bookQs(arg).forEach(function(q){q.level=0;q.attempts=0;q.correct=0;});
+        state.history=state.history.filter(function(h){return h.workbookId!==arg;});
+        saveState(); render(); toast("理解度をリセットしました");
+      },true);
+      break; }
+    case "add-question": ui.bookId=arg; ui.view="book"; ui.rightMode="create"; ui.formTab="manual"; render(); scrollRightPane(); break;
+    case "select-question": case "edit-question": { var q2=qById(arg); if(q2){ ui.bookId=q2.workbookId; ui.view="book";
+      ui.rightMode="edit"; ui.selectedQid=q2.id; render(); if(act==="edit-question")scrollRightPane(); } break; }
+    case "q-detail": { var q3=qById(arg); if(q3)openModal(questionDetailHtml(q3)); break; }
+    case "delete-question": { var q4=qById(arg); if(!q4)break;
+      confirmDlg("問題を削除","この問題を削除しますか？\n\n"+q4.question,"削除する",function(){
+        state.questions=state.questions.filter(function(q){return q.id!==arg;});
+        state.history=state.history.filter(function(h){return h.qid!==arg;});
+        delete ui.checkedQ[arg]; if(ui.selectedQid===arg)ui.selectedQid=null;
+        touchBook(q4.workbookId); saveState(); render(); toast("問題を削除しました");
+      },true);
+      break; }
+    case "import-new": importDialog({newBook:true,folderId:ui.view==="home"?ui.folderId:null}); break;
+    case "import-new-in": importDialog({newBook:true,folderId:arg}); break;
+    case "import-book": importDialog({bookId:arg}); break;
+    case "import-file": document.getElementById("fileInput").click(); break;
+    case "import-paste": doImport(document.getElementById("importText").value,""); break;
+    case "export-book": { var b6=book(arg); if(b6)exportDialog(b6); break; }
+    case "export-download": {
+      var blob=new Blob(["\uFEFF"+window.__exportCsv],{type:"text/csv;charset=utf-8"});
+      var url=URL.createObjectURL(blob), a=document.createElement("a");
+      a.href=url; a.download=window.__exportName||"export.csv";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){URL.revokeObjectURL(url);},4000);
+      toast("ダウンロードを開始しました");
+      break; }
+    case "export-copy": {
+      var txt=window.__exportCsv;
+      function fallback(){ var ta=document.getElementById("exportText"); ta.focus(); ta.select();
+        try{ document.execCommand("copy"); toast("CSVをコピーしました"); }
+        catch(e){ toast("コピーできませんでした。下のテキストを選択してコピーしてください"); } }
+      if(navigator.clipboard&&navigator.clipboard.writeText)
+        navigator.clipboard.writeText(txt).then(function(){toast("CSVをコピーしました");},fallback);
+      else fallback();
+      break; }
+    /* 通常学習 */
+    case "practice-setup": startPracticeSetup(arg); break;
+    case "p-count": practiceSetup.count=parseInt(arg,10); render(); break;
+    case "p-mode": practiceSetup.mode=arg; render(); break;
+    case "p-order": practiceSetup.order=arg; render(); break;
+    case "practice-start": {
+      var p=practiceSetup;
+      var pool=bookQs(p.bookId).filter(function(q){return p.levels.indexOf(q.level)>=0;});
+      if(p.order==="random")pool=shuffle(pool);
+      if(p.count>0)pool=pool.slice(0,p.count);
+      if(!pool.length){toast("出題範囲を選んでください");break;}
+      startSession(p.bookId,pool,p.mode,p.shuffle,"");
+      break; }
+    case "practice-quit":
+      confirmDlg("学習を終了","ここまでの解答は記録されています。終了しますか？","終了する",function(){
+        var bid=session?session.bookId:ui.bookId; session=null;
+        ui.bookId=bid; ui.view="book"; ui.rightMode="edit"; render();
+      });
+      break;
+    case "answer-choice": {
+      var it=session.items[session.index], qq=qById(it.qid);
+      if(it.answered)break;
+      it.given=qq.choices[parseInt(arg,10)];
+      it.correct=qq.answers.indexOf(it.given)>=0;
+      it.answered=true; recordAnswer(qq,it.correct,it.given,"practice"); render();
+      break; }
+    case "answer-dontknow": {
+      var it2=session.items[session.index], qq2=qById(it2.qid);
+      if(it2.answered)break;
+      it2.given="分からない"; it2.correct=false; it2.answered=true;
+      recordAnswer(qq2,false,"分からない","practice"); render();
+      break; }
+    case "card-reveal": session.items[session.index].revealed=true; render(); break;
+    case "card-judge": {
+      var it3=session.items[session.index], qq3=qById(it3.qid);
+      if(it3.answered)break;
+      it3.correct=arg==="1"; it3.given=it3.correct?qq3.answers[0]:"（自己判定: 覚えていなかった）";
+      it3.answered=true; recordAnswer(qq3,it3.correct,it3.given,"card"); render();
+      break; }
+    case "practice-next":
+      if(session.index>=session.items.length-1)finishPractice();
+      else{session.index++;render();window.scrollTo(0,0);}
+      break;
+    case "review-wrong": {
+      var ids=practiceResult.items.filter(function(i){return !i.correct;}).map(function(i){return i.qid;});
+      var qs2=ids.map(qById).filter(Boolean);
+      startSession(practiceResult.bookId,qs2,"test",!!state.settings.shuffle,"復習");
+      break; }
+    /* 模擬試験 */
+    case "exam-setup": startExamSetup(arg); break;
+    case "e-minutes": examSetup.minutes=parseInt(arg,10); render(); break;
+    case "e-count": examSetup.count=parseInt(arg,10); render(); break;
+    case "exam-start": startExam(); break;
+    case "exam-choice": {
+      var ei=exam.items[exam.index], eq=qById(ei.qid);
+      ei.given=eq.choices[parseInt(arg,10)]; render();
+      break; }
+    case "exam-dontknow": exam.items[exam.index].given="分からない"; render(); break;
+    case "exam-prev": if(exam.index>0){exam.index--;render();window.scrollTo(0,0);} break;
+    case "exam-next": if(exam.index<exam.items.length-1){exam.index++;render();window.scrollTo(0,0);} break;
+    case "exam-jump": exam.index=parseInt(arg,10); render(); window.scrollTo(0,0); break;
+    case "exam-list": exam.showList=!exam.showList; render(); break;
+    case "exam-abandon":
+      confirmDlg("模擬試験を中断","中断すると、この模擬試験の解答は記録されません。中断しますか？","中断する",function(){
+        clearInterval(examTimer); var bid=exam.bookId; exam=null; startExamSetup(bid);
+      },true);
+      break;
+    case "exam-submit": {
+      var un=exam.items.filter(function(i){return !i.given;}).length;
+      if(un>0) confirmDlg("未回答の問題があります","未回答が"+un+"問あります。このまま提出しますか？（未回答は不正解として記録されます）","提出する",function(){submitExam(false);});
+      else confirmDlg("模擬試験を提出","提出して採点しますか？結果は記憶度に反映されます。","提出する",function(){submitExam(false);});
+      break; }
+    case "exam-result-jump": {
+      var t=document.getElementById("examResultQ"+arg);
+      if(t)t.scrollIntoView({behavior:"smooth",block:"start"});
+      break; }
+    case "exam-review-wrong": {
+      var ids2=examResult.items.filter(function(i){return !i.correct;}).map(function(i){return i.qid;});
+      var qs3=ids2.map(qById).filter(Boolean);
+      startSession(examResult.bookId,qs3,"test",!!state.settings.shuffle,"模擬試験の復習");
+      break; }
+    case "add-menu":
+      openMenu(el,[
+        {act:"new-folder",label:"フォルダの追加",icon:"plus"},
+        {act:"new-book",label:"問題集の追加",icon:"plus"},
+        {act:"import-new",label:"ファイルのインポート",icon:"upload"}
+      ]); break;
+    case "home-sort-menu":
+      openMenu(el,[
+        {act:"home-sort",arg:"name",label:"名前順"+(ui.homeSort==="name"?"（現在）":"")},
+        {act:"home-sort",arg:"updated",label:"更新日順"+(ui.homeSort==="updated"?"（現在）":"")}
+      ]); break;
+    case "home-sort": ui.homeSort=arg; ui.page=0; render(); break;
+    case "page-prev": if(ui.page>0){ui.page--;render();} break;
+    case "page-next": ui.page++; render(); break;
+    case "bulk-clear": ui.homeSel={}; render(); break;
+    case "bulk-move": {
+      var ids=Object.keys(ui.homeSel).filter(function(k){return ui.homeSel[k]&&k.indexOf("book-")===0;})
+        .map(function(k){return k.slice(5);});
+      if(!ids.length)break;
+      window.__moveBookIds=ids;
+      openModal('<h2>フォルダへ移動</h2><p class="sub">'+ids.length+'冊の問題集を移動します</p><form data-form="move-books"><label class="f"><span>移動先</span><select name="folderId">'
+        +'<option value="">ホーム（フォルダなし）</option>'
+        +state.folders.map(function(f){return '<option value="'+f.id+'">'+esc(folderPath(f.id).map(function(x){return x.name;}).join(" / "))+'</option>';}).join("")
+        +'</select></label><div class="row" style="justify-content:flex-end;margin-top:14px"><button type="button" class="btn" data-act="close-modal">キャンセル</button>'
+        +'<button class="btn primary" type="submit">移動する</button></div></form>');
+      break; }
+    case "bulk-delete": {
+      var keys=Object.keys(ui.homeSel).filter(function(k){return ui.homeSel[k];});
+      if(!keys.length)break;
+      confirmDlg("選択項目を削除",keys.length+"件を削除しますか？問題集は問題と解答履歴ごと削除され、フォルダの中身は親へ移動します。元に戻せません。","削除する",function(){
+        keys.forEach(function(k){
+          if(k.indexOf("book-")===0){ var bid2=k.slice(5);
+            state.questions=state.questions.filter(function(q){return q.workbookId!==bid2;});
+            state.history=state.history.filter(function(h){return h.workbookId!==bid2;});
+            state.workbooks=state.workbooks.filter(function(b){return b.id!==bid2;});
+          } else if(k.indexOf("folder-")===0){ var fid=k.slice(7), fo3=folder(fid);
+            if(fo3){ state.workbooks.forEach(function(b){if(b.folderId===fid)b.folderId=fo3.parentId||null;});
+              state.folders.forEach(function(f){if(f.parentId===fid)f.parentId=fo3.parentId||null;});
+              state.folders=state.folders.filter(function(f){return f.id!==fid;}); }
+          }
+        });
+        ui.homeSel={}; saveState(); render(); toast("削除しました");
+      },true);
+      break; }
+    case "q-search-toggle": ui.searchOpen=!ui.searchOpen; if(!ui.searchOpen)ui.search=""; render();
+      if(ui.searchOpen){var qs2=document.getElementById("qSearch"); if(qs2)qs2.focus();} break;
+    case "q-filter-toggle": ui.filterOpen=!ui.filterOpen; render(); break;
+    case "q-sort-menu":
+      openMenu(el,[
+        {act:"q-sort",arg:"number",label:"番号順"+(ui.qSort==="number"?"（現在）":"")},
+        {act:"q-sort",arg:"mastery",label:"記憶度の低い順"+(ui.qSort==="mastery"?"（現在）":"")},
+        {act:"q-sort",arg:"rate",label:"正答率の低い順"+(ui.qSort==="rate"?"（現在）":"")}
+      ]); break;
+    case "q-sort": ui.qSort=arg; render(); break;
+    case "bulk-q-clear": ui.checkedQ={}; render(); break;
+    case "bulk-q-fav": {
+      var qids=Object.keys(ui.checkedQ).filter(function(k){return ui.checkedQ[k];});
+      var allFav=qids.length&&qids.every(function(id){var q=qById(id);return q&&q.favorite;});
+      qids.forEach(function(id){var q=qById(id); if(q)q.favorite=!allFav;});
+      saveState(); render(); break; }
+    case "bulk-q-delete": {
+      var qids2=Object.keys(ui.checkedQ).filter(function(k){return ui.checkedQ[k];});
+      if(!qids2.length)break;
+      confirmDlg("問題を削除",qids2.length+"問を削除しますか？解答履歴も削除され、元に戻せません。","削除する",function(){
+        state.questions=state.questions.filter(function(q){return qids2.indexOf(q.id)<0;});
+        state.history=state.history.filter(function(h){return qids2.indexOf(h.qid)<0;});
+        if(qids2.indexOf(ui.selectedQid)>=0)ui.selectedQid=null;
+        ui.checkedQ={}; touchBook(ui.bookId); saveState(); render(); toast(qids2.length+"問を削除しました");
+      },true);
+      break; }
+    case "form-tab": ui.formTab=arg; render(); break;
+    case "add-wrong": {
+      var wl=document.getElementById("wrongList");
+      if(wl){ var d=document.createElement("div"); d.innerHTML=wrongRowHtml("");
+        wl.appendChild(d.firstChild); var tas=wl.querySelectorAll("textarea"); tas[tas.length-1].focus(); }
+      break; }
+    case "remove-wrong": { var row=el.closest(".wrongrow"); if(row)row.remove(); syncSaveBtn(); break; }
+    case "points-inc": case "points-dec": {
+      var pi=document.getElementById("pointsInput");
+      if(pi){ var v=parseInt(pi.value,10)||1; v+=act==="points-inc"?1:-1;
+        pi.value=Math.max(1,Math.min(100,v)); }
+      break; }
+    case "import-book-file": importTarget={bookId:arg}; document.getElementById("fileInput").click(); break;
+    case "import-paste-pane": importTarget={bookId:arg};
+      doImport(document.getElementById("importTextPane").value,""); break;
+    case "json-export-download": {
+      var blob2=new Blob([exportJsonText()],{type:"application/json;charset=utf-8"});
+      var url2=URL.createObjectURL(blob2), a2=document.createElement("a");
+      var d=new Date(), pad=function(n){return (n<10?"0":"")+n;};
+      a2.href=url2; a2.download="anki-backup-"+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+".json";
+      document.body.appendChild(a2); a2.click(); a2.remove();
+      setTimeout(function(){URL.revokeObjectURL(url2);},4000);
+      toast("JSONのダウンロードを開始しました");
+      break; }
+    case "json-export-copy": jsonExportDialog(); break;
+    case "json-copy-exec": {
+      var txt2=window.__exportJson;
+      function fallback2(){ var ta=document.getElementById("exportJsonText"); ta.focus(); ta.select();
+        try{ document.execCommand("copy"); toast("JSONをコピーしました"); }
+        catch(e){ toast("コピーできませんでした。テキストを選択してコピーしてください"); } }
+      if(navigator.clipboard&&navigator.clipboard.writeText)
+        navigator.clipboard.writeText(txt2).then(function(){toast("JSONをコピーしました");},fallback2);
+      else fallback2();
+      break; }
+    case "json-import-open": jsonImportDialog(); break;
+    case "json-import-file": document.getElementById("jsonFileInput").click(); break;
+    case "json-import-paste": importJsonText(document.getElementById("importJsonText").value); break;
+    case "reset-all":
+      confirmDlg("初期状態に戻す","すべての問題集・理解度・履歴を消して、初期データ（金属材料183問）に戻しますか？元に戻せません。","初期状態に戻す",function(){
+        state=seedState(); saveState(); ui.view="home"; ui.bookId=null; ui.folderId=null; ui.homeSel={}; ui.checkedQ={}; render(); toast("初期状態に戻しました");
+      },true);
+      break;
+  }
+}
+document.addEventListener("click",function(ev){
+  if(ev.target.closest('input[type="checkbox"]'))return;
+  var menuBtn=ev.target.closest("[data-menu-act]");
+  if(menuBtn){ handleAction(menuBtn.dataset.menuAct,menuBtn.dataset.arg,menuBtn); return; }
+  var el=ev.target.closest("[data-act]");
+  if(!el){ if(!ev.target.closest("#popupMenu"))closeMenu(); return; }
+  if(el.dataset.act==="overlay"&&ev.target!==el)return; /* モーダル内クリックで閉じない（送信ボタン含む） */
+  /* 問題集カード内のメニューボタン等、内側の操作を優先 */
+  handleAction(el.dataset.act,el.dataset.arg,el);
+});
+document.addEventListener("keydown",function(ev){
+  if(ev.key==="Escape"){closeMenu();closeLayer();}
+  if((ev.key==="Enter"||ev.key===" ")&&ev.target.classList&&ev.target.classList.contains("qrow")){
+    ev.preventDefault(); handleAction("select-question",ev.target.dataset.arg,ev.target);
+  }
+});
+document.addEventListener("change",function(ev){
+  var el=ev.target.closest("[data-change]"); if(!el)return;
+  var kind=el.dataset.change;
+  if(kind==="p-level"){
+    var v=parseInt(el.value,10);
+    practiceSetup.levels=el.checked?practiceSetup.levels.concat([v]):practiceSetup.levels.filter(function(x){return x!==v;});
+    render();
+  } else if(kind==="p-shuffle"){ practiceSetup.shuffle=el.checked; state.settings.shuffle=el.checked; saveState(); render(); }
+  else if(kind==="p-count-num"){ var n=parseInt(el.value,10); if(n>0)practiceSetup.count=n; render(); }
+  else if(kind==="e-book"){ examSetup.bookId=el.value; ui.bookId=el.value; render(); }
+  else if(kind==="e-diff"){ examSetup.difficulty=el.value; render(); }
+  else if(kind==="e-level"){
+    var v2=parseInt(el.value,10);
+    examSetup.levels=el.checked?examSetup.levels.concat([v2]):examSetup.levels.filter(function(x){return x!==v2;});
+    render();
+  }
+  else if(kind==="e-shuffle"){ examSetup.shuffle=el.checked; state.settings.shuffle=el.checked; saveState(); render(); }
+  else if(kind==="e-minutes-num"){ var m=parseInt(el.value,10); if(m>0)examSetup.minutes=m; render(); }
+  else if(kind==="e-count-num"){ var c2=parseInt(el.value,10); if(c2>0)examSetup.count=c2; render(); }
+  else if(kind==="set-shuffle"){ state.settings.shuffle=el.checked; saveState(); render(); }
+  else if(kind==="home-check"){ ui.homeSel[el.value]=el.checked; render(); }
+  else if(kind==="q-check"){ ui.checkedQ[el.value]=el.checked; render(); }
+  else if(kind==="page-size"){ ui.pageSize=parseInt(el.value,10)||25; ui.page=0; render(); }
+  else if(kind==="q-type"){ var ws=document.getElementById("wrongSection");
+    if(ws)ws.style.display=el.value==="write"?"none":""; syncSaveBtn(); }
+});
+document.addEventListener("input",function(ev){
+  if(ev.target.closest("#qForm"))syncSaveBtn();
+  var el=ev.target.closest("[data-input]"); if(!el)return;
+  if(el.dataset.input==="search"){
+    ui.search=el.value;
+    var pos=el.selectionStart;
+    render();
+    var s=document.getElementById("qSearch");
+    if(s){s.focus();try{s.setSelectionRange(pos,pos);}catch(e){}}
+  } else if(el.dataset.input==="exam-write"&&exam){
+    exam.items[exam.index].given=el.value.trim();
+  }
+});
+document.addEventListener("submit",function(ev){
+  var form=ev.target.closest("[data-form]"); if(!form)return;
+  ev.preventDefault();
+  var kind=form.dataset.form, fd=new FormData(form);
+  if(kind==="name"){
+    var name=String(fd.get("name")||"").trim(); if(!name)return;
+    var cb=window.__nameOk; closeLayer(); if(cb)cb(name,form);
+  } else if(kind==="move-book"){
+    var b=book(window.__moveBookId);
+    if(b){ b.folderId=fd.get("folderId")||null; b.updatedAt=Date.now(); saveState(); }
+    closeLayer(); render(); toast("移動しました");
+  } else if(kind==="move-books"){
+    (window.__moveBookIds||[]).forEach(function(id){ var bb=book(id);
+      if(bb){bb.folderId=fd.get("folderId")||null; bb.updatedAt=Date.now();} });
+    ui.homeSel={}; saveState(); closeLayer(); render(); toast("移動しました");
+  } else if(kind==="write-answer"){
+    var it=session.items[session.index], q=qById(it.qid);
+    var given=String(fd.get("given")||"").trim(); if(!given||it.answered)return;
+    it.given=given;
+    it.correct=q.answers.some(function(a){return a.normalize("NFKC").trim().toLowerCase()===given.normalize("NFKC").trim().toLowerCase();});
+    it.answered=true; recordAnswer(q,it.correct,given,"practice"); render();
+  } else if(kind==="question"){
+    var isNew=form.dataset.new==="1";
+    var type=fd.get("type"), answer=String(fd.get("answer")||"").trim();
+    var question=String(fd.get("question")||"").trim();
+    if(!question||!answer){toast("問題文と正解を入力してください");return;}
+    var orderText=String(fd.get("choicesOrder")||"").split("\n").map(function(s){return s.trim();}).filter(Boolean);
+    var choices=[];
+    if(type==="select"){
+      if(orderText.length&&orderText.indexOf(answer)>=0) choices=orderText;
+      else{
+        choices=[answer];
+        fd.getAll("wrong").forEach(function(w0){var w=String(w0||"").trim();if(w&&choices.indexOf(w)<0)choices.push(w);});
+        orderText.forEach(function(c){if(choices.indexOf(c)<0)choices.push(c);});
+      }
+      if(choices.length<2){toast("選択式では不正解の選択肢を1つ以上入力してください");return;}
+    }
+    var data={type:type,question:question,answers:[answer],choices:choices,
+      points:Math.max(1,Math.min(100,parseInt(fd.get("points"),10)||1)),
+      explanation:String(fd.get("explanation")||"").trim(),
+      tags:String(fd.get("tags")||"").split(";").map(function(s){return s.trim();}).filter(Boolean)};
+    if(isNew){
+      var nq=Object.assign({id:uid("q"),workbookId:form.dataset.arg,level:0,favorite:false,attempts:0,correct:0},data);
+      state.questions.push(nq);
+      ui.selectedQid=nq.id; ui.rightMode="edit";
+      toast("問題を追加しました");
+    } else {
+      var q2=qById(form.dataset.arg); if(q2)Object.assign(q2,data);
+      ui.selectedQid=form.dataset.arg; ui.rightMode="edit";
+      toast("問題を保存しました");
+    }
+    touchBook(ui.bookId); saveState(); render();
+  }
+});
+document.getElementById("jsonFileInput").addEventListener("change",function(ev){
+  var file=ev.target.files&&ev.target.files[0];
+  ev.target.value="";
+  if(!file)return;
+  var reader=new FileReader();
+  reader.onload=function(){ importJsonText(String(reader.result||"")); };
+  reader.onerror=function(){ toast("ファイルを読めませんでした"); };
+  reader.readAsText(file,"UTF-8");
+});
+document.getElementById("fileInput").addEventListener("change",function(ev){
+  var file=ev.target.files&&ev.target.files[0];
+  ev.target.value="";
+  if(!file)return;
+  var reader=new FileReader();
+  reader.onload=function(){ doImport(String(reader.result||""),file.name); };
+  reader.onerror=function(){ toast("ファイルを読めませんでした"); };
+  reader.readAsText(file,"UTF-8");
+});
+/* ===== 全体検索 ===== */
+document.getElementById("brandMark").innerHTML=icon("notebook",20);
+document.getElementById("searchIcon").innerHTML=icon("search",17);
+var globalSearch=document.getElementById("globalSearch");
+function closeSearch(){ document.getElementById("searchResults").innerHTML=""; }
+function renderSearch(){
+  var kw=globalSearch.value.trim().toLowerCase(), box=document.getElementById("searchResults");
+  if(!kw){ box.innerHTML=""; return; }
+  var folders=state.folders.filter(function(f){return f.name.toLowerCase().indexOf(kw)>=0;}).slice(0,8);
+  var books=state.workbooks.filter(function(b){return b.name.toLowerCase().indexOf(kw)>=0;}).slice(0,8);
+  var qs=state.questions.filter(function(q){return (q.question+" "+q.answers.join(" ")).toLowerCase().indexOf(kw)>=0;}).slice(0,8);
+  if(!folders.length&&!books.length&&!qs.length){
+    box.innerHTML='<div class="search-results"><div class="search-empty">「'+esc(globalSearch.value.trim())+'」に一致するものはありません。</div></div>';
+    return;
+  }
+  var h='<div class="search-results">';
+  if(folders.length)h+='<div class="grp">フォルダ</div>'+folders.map(function(f){
+    return '<button data-search-act="folder" data-arg="'+f.id+'">'+folderIcon(f.color,18)+'<span class="truncate">'+esc(f.name)+'</span></button>';}).join("");
+  if(books.length)h+='<div class="grp">問題集</div>'+books.map(function(b){
+    return '<button data-search-act="book" data-arg="'+b.id+'">'+bookIcon(18)+'<span class="truncate">'+esc(b.name)+'</span><span class="meta">'+bookQs(b.id).length+'問</span></button>';}).join("");
+  if(qs.length)h+='<div class="grp">問題</div>'+qs.map(function(q){
+    var b=book(q.workbookId);
+    return '<button data-search-act="question" data-arg="'+q.id+'"><span class="truncate">'+esc(q.question)+'</span><span class="meta">'+esc(b?b.name:"")+'</span></button>';}).join("");
+  box.innerHTML=h+'</div>';
+}
+globalSearch.addEventListener("input",renderSearch);
+globalSearch.addEventListener("focus",renderSearch);
+document.getElementById("searchResults").addEventListener("click",function(ev){
+  var btn=ev.target.closest("[data-search-act]"); if(!btn)return;
+  var act=btn.dataset.searchAct, arg=btn.dataset.arg;
+  globalSearch.value=""; closeSearch(); globalSearch.blur();
+  if(act==="folder")handleAction("open-folder",arg,btn);
+  else if(act==="book")handleAction("open-book",arg,btn);
+  else handleAction("edit-question",arg,btn);
+});
+document.addEventListener("mousedown",function(ev){
+  if(!ev.target.closest("#searchBox"))closeSearch();
+});
+/* ===== ドラッグ＆ドロップで問題集をフォルダへ移動 ===== */
+var dragBookId=null;
+document.addEventListener("dragstart",function(ev){
+  var row=ev.target.closest("[data-drag-book]");
+  if(row){ dragBookId=row.dataset.dragBook;
+    try{ev.dataTransfer.setData("text/plain",dragBookId);ev.dataTransfer.effectAllowed="move";}catch(e){} }
+});
+document.addEventListener("dragover",function(ev){
+  var t=ev.target.closest("[data-drop-folder],[data-drop-home]");
+  if(t&&dragBookId){ ev.preventDefault(); t.classList.add("drop-over"); }
+});
+document.addEventListener("dragleave",function(ev){
+  var t=ev.target.closest("[data-drop-folder],[data-drop-home]");
+  if(t)t.classList.remove("drop-over");
+});
+document.addEventListener("drop",function(ev){
+  var t=ev.target.closest("[data-drop-folder],[data-drop-home]");
+  if(t&&dragBookId){ ev.preventDefault(); t.classList.remove("drop-over");
+    var b=book(dragBookId);
+    if(b){ b.folderId=t.dataset.dropFolder||null; b.updatedAt=Date.now(); saveState(); render();
+      toast("「"+b.name+"」を移動しました"); }
+  }
+  dragBookId=null;
+});
+document.addEventListener("dragend",function(){ dragBookId=null; });
+render();
+
+</script>
+</body>
+</html>
