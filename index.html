@@ -4,7 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<link rel="icon" href="data:,">
+<link rel="icon" href="icon.svg" type="image/png">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0d0f10">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="暗記アプリ">
 <title>暗記アプリ</title>
 <style>
 :root{color-scheme:dark;--bg:#0d0f10;--surface:#14171a;--surface2:#1b1f23;--surface3:#23282e;--text:#e8eaed;--dim:#9aa3ab;--faint:#6b757d;--border:#2a2f35;--border2:#3a4149;--accent:#8ec9ee;--on-accent:#0b2233;--blue:#2196f3;--good:#4caf50;--bad:#ef5350;--warn:#ffb74d;--radius:8px}
@@ -1863,6 +1870,13 @@ document.addEventListener("drop",function(ev){
 document.addEventListener("dragend",function(){ dragBookId=null; });
 render();
 
+</script>
+<script>
+if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("./sw.js").catch(function () {});
+  });
+}
 </script>
 </body>
 </html>
